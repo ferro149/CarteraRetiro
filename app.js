@@ -279,5 +279,5 @@ document.addEventListener('visibilitychange', function () {
 /* ---------- inicio ---------- */
 render();
 if (cfg) { cola.length ? pump() : leer(); } else formAjustes();
-if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){r.update();}).catch(function () {}); var hubo=!!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange',function(){ if(hubo){ location.reload(); } hubo=true; }); }); }
 })();
