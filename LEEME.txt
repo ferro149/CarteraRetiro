@@ -1,0 +1,6 @@
+Cartera para el retiro - app instalable
+
+Archivos: index.html, style.css, app.js, sw.js, manifest.json, icon-192.png, icon-512.png.
+Subir todos al repositorio, en la raiz, y activar GitHub Pages.
+La direccion del servidor y la clave no estan en el codigo: se escriben una vez en la app (Ajustes).
+Para publicar una version nueva, cambiar VERSION en sw.js (por ejemplo cartera-v2).

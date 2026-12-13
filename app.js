@@ -102,7 +102,11 @@ function render() {
   $('valFecha').textContent = D.config.fecha_valorizado ? 'Actualizado el ' + fd(D.config.fecha_valorizado) : '';
   if (document.activeElement !== $('valIn')) $('valIn').value = val == null ? '' : String(val).replace('.', ',');
   var as = D.aportes.slice().sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
-  $('tbAp').innerHTML = as.map(function (a) { return '<tr><td>' + fd(a.fecha) + '</td><td class="r">' + n2(a.monto_usd) + '</td><td class="r">' + n2(a.leo) + '</td><td class="r">' + n2(a.emi) + '</td><td class="r"><button class="lnk" data-e="ap" data-id="' + esc(a.id) + '">editar</button><button class="lnk" data-d="Aportes" data-id="' + esc(a.id) + '">borrar</button></td></tr>'; }).join('') || '<tr><td colspan="5" class="note">Todavía no hay aportes.</td></tr>';
+  function filaAp(a) { return '<tr><td>' + fd(a.fecha) + '</td><td class="r">' + n2(a.monto_usd) + '</td><td class="r">' + n2(a.leo) + '</td><td class="r">' + n2(a.emi) + '</td><td class="r"><button class="lnk" data-e="ap" data-id="' + esc(a.id) + '">editar</button><button class="lnk" data-d="Aportes" data-id="' + esc(a.id) + '">borrar</button></td></tr>'; }
+  $('tbAp').innerHTML = as.slice(0, 3).map(filaAp).join('') || '<tr><td colspan="5" class="note">Todavía no hay aportes.</td></tr>';
+  $('tbApAll').innerHTML = as.map(filaAp).join('');
+  $('verAp').hidden = as.length <= 3; $('verAp').textContent = 'Ver todos (' + as.length + ')';
+  if (as.length <= 3 && $('dlgAp').open) $('dlgAp').close();
   resumenMod('ON', $('resOn')); resumenMod('CEDEAR', $('resCe')); renderComp();
   ['ON', 'CEDEAR'].forEach(function (tipo) {
     var ps = posiciones(tipo), isOn = tipo === 'ON', pw = posPeso(tipo);
@@ -242,6 +246,8 @@ function formAjustes() {
 $('addAp').onclick = function () { formAporte(); };
 $('addOn').onclick = function () { formCompra('ON'); };
 $('addCe').onclick = function () { formCompra('CEDEAR'); };
+$('verAp').onclick = function () { $('dlgAp').showModal(); };
+$('cerrarAp').onclick = function () { $('dlgAp').close(); };
 $('bSet').onclick = formAjustes;
 $('bSync').onclick = function () { estadoClave = false; enLinea = true; (cola.length ? pump() : leer()); };
 $('valBtn').onclick = function () {

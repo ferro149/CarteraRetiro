@@ -37,6 +37,7 @@
 
 <section class="card"><div class="hd"><h2>Aportes</h2><button class="b p" id="addAp">+ Agregar aporte</button></div>
 <div class="tw"><table><thead><tr><th>Fecha</th><th class="r">Monto</th><th class="r">Leo</th><th class="r">Emi</th><th></th></tr></thead><tbody id="tbAp"></tbody></table></div>
+<div style="margin-top:8px"><button class="b" id="verAp" hidden>Ver todos</button></div>
 <p class="note">Los cupones cobrados no se cargan acá. Si los reinvertís, registrá solo la compra.</p></section>
 
 <section class="card"><div class="hd"><h2>Obligaciones negociables</h2><button class="b p" id="addOn">+ Agregar compra</button></div>
@@ -59,6 +60,7 @@
 </main>
 
 <dialog id="dlg"><form method="dialog" id="frm"><h2 id="dT"></h2><div id="dB"></div><div class="err" id="dE"></div><div class="row"><button type="button" class="b" id="dX">Cancelar</button><button type="submit" class="b p">Guardar</button></div></form></dialog>
+<dialog id="dlgAp" class="amplio"><div class="hd"><h2>Todos los aportes</h2><button type="button" class="b" id="cerrarAp">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th class="r">Monto</th><th class="r">Leo</th><th class="r">Emi</th><th></th></tr></thead><tbody id="tbApAll"></tbody></table></div></dialog>
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>
 </body>

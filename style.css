@@ -39,6 +39,7 @@ button.lnk{border:0;background:none;color:var(--ac);cursor:pointer;font:inherit;
 .bar-b{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
 .bar-b div{height:100%}
 dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);padding:16px;width:min(420px,94vw)}
+dialog.amplio{width:min(680px,96vw);max-height:85vh;overflow:auto}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 label{display:block;font-size:13px;color:var(--tx2);margin:8px 0 2px}
 input,select{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
