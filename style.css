@@ -47,7 +47,7 @@ input:focus,select:focus{outline:3px solid var(--ac);outline-offset:1px}
 .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 .inl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px}
 .inl label{margin:0}
-.inl input{width:140px}
+.inl input{width:120px}
 .err{color:var(--bad);font-size:13px;font-weight:500;min-height:18px;margin-top:6px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1E2A3B;color:#fff;padding:10px 16px;border-radius:22px;font-size:13px;max-width:90vw;z-index:20}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

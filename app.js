@@ -47,10 +47,11 @@ function posiciones(tipo) {
   return Object.keys(o).sort().map(function (k) { return o[k]; });
 }
 function valPos(p, tipo) { var t = tm[p.ticker] || {}; if (t.precio_actual == null) return null; return tipo === 'ON' ? p.cant * t.precio_actual / 100 : p.cant * t.precio_actual; }
-function modTot(tipo) { var ps = posiciones(tipo), inv = 0, val = 0, ok = ps.length > 0; ps.forEach(function (p) { inv += p.inv; var v = valPos(p, tipo); if (v == null) ok = false; else val += v; }); return { ps: ps, inv: inv, val: val, ok: ok }; }
+function valMan(tipo) { var v = D.config[tipo === 'ON' ? 'val_on' : 'val_ce']; return v == null || v === '' ? null : +v; }
+function modTot(tipo) { var ps = posiciones(tipo), inv = 0, val = 0, ok = ps.length > 0; ps.forEach(function (p) { inv += p.inv; var v = valPos(p, tipo); if (v == null) ok = false; else val += v; }); var okp = ok, m = valMan(tipo); if (m != null) { val = m; ok = true; } return { ps: ps, inv: inv, val: val, ok: ok, okp: okp }; }
 function posPeso(tipo) {
-  var m = modTot(tipo), map = {}, tot = 0, base = m.ok ? 'valorizado' : 'invertido';
-  m.ps.forEach(function (p) { var x = m.ok ? valPos(p, tipo) : p.inv; map[p.ticker] = x; tot += x; });
+  var m = modTot(tipo), map = {}, tot = 0, base = m.okp ? 'valorizado' : 'invertido';
+  m.ps.forEach(function (p) { var x = m.okp ? valPos(p, tipo) : p.inv; map[p.ticker] = x; tot += x; });
   Object.keys(map).forEach(function (k) { map[k] = tot > 0 ? map[k] / tot : null; });
   return { map: map, base: base, items: m.ps.map(function (p) { return { ticker: p.ticker, f: map[p.ticker] }; }).sort(function (a, b) { return (b.f || 0) - (a.f || 0); }) };
 }
@@ -73,7 +74,9 @@ function resumenMod(tipo, el) {
   comp.forEach(function (p) { valC += valPos(p, tipo); });
   D.compras.filter(function (c) { return c.tipo === tipo && c.fecha && costo(c) != null && comp.some(function (p) { return p.ticker === c.ticker; }); }).forEach(function (c) { flC.push({ d: dt(c.fecha), a: -costo(c) }); });
   if (valC > 0) flC.push({ d: new Date(), a: valC });
-  var tir = xirr(flC), g = (sinPrecio === 0 && falta === 0 && ps.length) ? val - inv : null;
+  var man = valMan(tipo), tir, g;
+  if (man != null) { val = man; sinPrecio = 0; var flM = []; D.compras.filter(function (c) { return c.tipo === tipo && c.fecha && costo(c) != null; }).forEach(function (c) { flM.push({ d: dt(c.fecha), a: -costo(c) }); }); flM.push({ d: D.config.fecha_valorizado ? dt(D.config.fecha_valorizado) : new Date(), a: man }); tir = falta === 0 ? xirr(flM) : null; g = (falta === 0 && ps.length) ? man - inv : null; }
+  else { tir = xirr(flC); g = (sinPrecio === 0 && falta === 0 && ps.length) ? val - inv : null; }
   var h = '<div class="m"><small>Invertido</small><b>' + n2(inv) + '</b></div><div class="m"><small>Valorizado</small><b>' + (!ps.length || sinPrecio === ps.length ? '-' : n2(val)) + '</b></div>';
   h += '<div class="m"><small>Ganancia</small><b class="' + cls(g) + '">' + (g == null ? '-' : sgn(g)) + '</b></div><div class="m"><small>TIR no periódica</small><b>' + pc(tir) + '</b></div>';
   if (tipo === 'ON') h += '<div class="m"><small>Cupones por año</small><b>' + n2(cup) + '</b></div><div class="m"><small>TIR al vencimiento</small><b>' + pc(tirVto()) + '</b></div>';
@@ -95,12 +98,13 @@ function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
   D.aportes.forEach(function (a) { tot += a.monto_usd || 0; leo += a.leo || 0; emi += a.emi || 0; });
-  var val = D.config.valorizado, g = val != null ? val - tot : null;
+  var vo = valMan('ON'), vc = valMan('CEDEAR'), val = (vo != null && vc != null) ? vo + vc : D.config.valorizado, g = val != null ? val - tot : null;
   var fl = D.aportes.filter(function (a) { return a.fecha; }).map(function (a) { return { d: dt(a.fecha), a: -a.monto_usd }; });
   var tir = null; if (val != null) { fl.push({ d: D.config.fecha_valorizado ? dt(D.config.fecha_valorizado) : new Date(), a: val }); tir = xirr(fl); }
   $('resumen').innerHTML = '<div class="m"><small>Total aportado</small><b>' + n2(tot) + '</b></div><div class="m"><small>Valorizado actual</small><b>' + (val == null ? '-' : n2(val)) + '</b></div><div class="m"><small>Ganancia</small><b class="' + cls(g) + '">' + (g == null ? '-' : sgn(g)) + '</b></div><div class="m"><small>TIR no periódica</small><b>' + pc(tir) + '</b></div><div class="m"><small>Leo</small><b>' + n2(leo) + '</b></div><div class="m"><small>Emi</small><b>' + n2(emi) + '</b></div>';
   $('valFecha').textContent = D.config.fecha_valorizado ? 'Actualizado el ' + fd(D.config.fecha_valorizado) : '';
-  if (document.activeElement !== $('valIn')) $('valIn').value = val == null ? '' : String(val).replace('.', ',');
+  if (document.activeElement !== $('valOn')) $('valOn').value = vo == null ? '' : String(vo).replace('.', ',');
+  if (document.activeElement !== $('valCe')) $('valCe').value = vc == null ? '' : String(vc).replace('.', ',');
   var as = D.aportes.slice().sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
   function filaAp(a) { return '<tr><td>' + fd(a.fecha) + '</td><td class="r">' + n2(a.monto_usd) + '</td><td class="r">' + n2(a.leo) + '</td><td class="r">' + n2(a.emi) + '</td><td class="r"><button class="lnk" data-e="ap" data-id="' + esc(a.id) + '">editar</button><button class="lnk" data-d="Aportes" data-id="' + esc(a.id) + '">borrar</button></td></tr>'; }
   $('tbAp').innerHTML = as.slice(0, 3).map(filaAp).join('') || '<tr><td colspan="5" class="note">Todavía no hay aportes.</td></tr>';
@@ -251,8 +255,15 @@ $('cerrarAp').onclick = function () { $('dlgAp').close(); };
 $('bSet').onclick = formAjustes;
 $('bSync').onclick = function () { estadoClave = false; enLinea = true; (cola.length ? pump() : leer()); };
 $('valBtn').onclick = function () {
-  var v = num($('valIn').value); if (isNaN(v) || v < 0) { $('valIn').focus(); return; }
-  enviar({ accion: 'config', config: { valorizado: v, fecha_valorizado: today() } });
+  var o = $('valOn').value.trim(), c = $('valCe').value.trim(), cf = { fecha_valorizado: today() };
+  var vo = o === '' ? null : num(o), vc = c === '' ? null : num(c);
+  if ((vo != null && (isNaN(vo) || vo < 0))) { $('valOn').focus(); return; }
+  if ((vc != null && (isNaN(vc) || vc < 0))) { $('valCe').focus(); return; }
+  if (vo == null && vc == null) { $('valOn').focus(); return; }
+  if (vo != null) cf.val_on = vo; if (vc != null) cf.val_ce = vc;
+  var fo = vo != null ? vo : valMan('ON'), fc = vc != null ? vc : valMan('CEDEAR');
+  if (fo != null && fc != null) cf.valorizado = fo + fc;
+  enviar({ accion: 'config', config: cf });
 };
 document.addEventListener('click', function (e) {
   var b = e.target.closest('button[data-id]'); if (!b) return; var id = b.getAttribute('data-id');
