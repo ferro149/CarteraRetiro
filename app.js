@@ -94,6 +94,7 @@ function renderComp() {
 }
 
 /* ---------- pantalla ---------- */
+var comTodas = {}, comAbierta = null;
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -123,10 +124,14 @@ function render() {
       return h + '<td class="r"><button class="lnk" data-e="ti" data-id="' + esc(p.ticker) + '">editar título</button></td></tr>';
     }).join('') || '<tr><td colspan="9" class="note">Todavía no hay compras.</td></tr>';
     var cs = D.compras.filter(function (c) { return c.tipo === tipo; }).sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
-    $(isOn ? 'tbOnC' : 'tbCeC').innerHTML = cs.map(function (c) {
+    function filaCo(c) {
       var k = costo(c);
-      return '<tr><td>' + (c.fecha ? fd(c.fecha) : '<span class="tag">sin fecha</span>') + '</td><td>' + esc(c.ticker) + '</td><td class="r">' + n0(c.cantidad) + '</td><td class="r">' + (c.precio == null ? '<span class="tag">sin precio</span>' : n2(c.precio)) + '</td><td class="r">' + (k == null ? '-' : n2(k)) + '</td><td class="r"><button class="lnk" data-e="co" data-id="' + esc(c.id) + '">editar</button><button class="lnk" data-d="Compras" data-id="' + esc(c.id) + '">borrar</button></td></tr>';
-    }).join('') || '<tr><td colspan="6" class="note">Todavía no hay compras.</td></tr>';
+      return '<tr><td>' + (c.fecha ? fd(c.fecha) : '<span class="tag">sin fecha</span>') + '</td><td>' + esc(c.ticker) + '</td><td class="r">' + n0(c.cantidad) + '</td><td class="r">' + (c.precio == null ? '<span class="tag">sin precio</span>' : n2(c.precio)) + '</td><td class="r">' + (k == null ? '-' : n2(k)) + '</td><td class="r"><button class="lnk" data-e="co" data-id="' + esc(c.id) + '">editar</button><button class="lnk" data-d="Compras" data-id="' + esc(c.id) + '">borrar</button></td></tr>';}
+    $(isOn ? 'tbOnC' : 'tbCeC').innerHTML = cs.slice(0, 3).map(filaCo).join('') || '<tr><td colspan="6" class="note">Todavía no hay compras.</td></tr>';
+    comTodas[tipo] = cs.map(filaCo).join('');
+    var bv = $(isOn ? 'verOn' : 'verCe'); bv.hidden = cs.length <= 3; bv.textContent = 'Ver todas (' + cs.length + ')';
+    if (cs.length <= 3 && comAbierta === tipo && $('dlgCo').open) $('dlgCo').close();
+    if (comAbierta === tipo && $('dlgCo').open) $('tbCoAll').innerHTML = comTodas[tipo];
   });
   setEstado();
 }
@@ -251,6 +256,10 @@ $('addAp').onclick = function () { formAporte(); };
 $('addOn').onclick = function () { formCompra('ON'); };
 $('addCe').onclick = function () { formCompra('CEDEAR'); };
 $('verAp').onclick = function () { $('dlgAp').showModal(); };
+function abrirCo(t) { comAbierta = t; $('coTit').textContent = t === 'ON' ? 'Todas las compras de obligaciones negociables' : 'Todas las compras de cedears'; $('coCant').textContent = t === 'ON' ? 'Nominales' : 'Cantidad'; $('coPre').textContent = t === 'ON' ? 'Precio (%)' : 'Precio USD'; $('tbCoAll').innerHTML = comTodas[t]; $('dlgCo').showModal(); }
+$('verOn').onclick = function () { abrirCo('ON'); };
+$('verCe').onclick = function () { abrirCo('CEDEAR'); };
+$('cerrarCo').onclick = function () { $('dlgCo').close(); };
 $('cerrarAp').onclick = function () { $('dlgAp').close(); };
 $('bSet').onclick = formAjustes;
 $('bSync').onclick = function () { estadoClave = false; enLinea = true; (cola.length ? pump() : leer()); };
