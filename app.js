@@ -6,7 +6,7 @@ function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.pa
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
 var cfg = lsGet(LS_CFG, null);
-var D = lsGet(LS_DATA, { aportes: [], compras: [], titulos: [], config: {} });
+var D = lsGet(LS_DATA, { aportes: [], compras: [], titulos: [], config: {}, fcats: [], fmov: [] });
 var cola = lsGet(LS_Q, []);
 var ultSync = null, estadoClave = false, enLinea = true, bombeando = false, leyendo = false, tm = {};
 
@@ -96,7 +96,7 @@ function renderComp() {
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
-var APP_VER = 'v8';
+var APP_VER = 'v10';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -137,6 +137,7 @@ function render() {
     if (comAbierta === tipo && $('dlgCo').open) $('tbCoAll').innerHTML = comTodas[tipo];
   });
   $('ver').textContent = APP_VER;
+  renderFondo();
   setEstado();
 }
 function setEstado() {
@@ -162,7 +163,7 @@ function leer() {
   leyendo = true; setEstado();
   return conTiempo(cfg.url + '?accion=leer&clave=' + encodeURIComponent(cfg.clave)).then(function (r) {
     if (r && r.ok) {
-      D = { aportes: r.aportes || [], compras: r.compras || [], titulos: r.titulos || [], config: r.config || {} };
+      D = { aportes: r.aportes || [], compras: r.compras || [], titulos: r.titulos || [], config: r.config || {}, fcats: r.fcats || [], fmov: r.fmov || [] };
       lsSet(LS_DATA, D); ultSync = new Date(); estadoClave = false; enLinea = true;
     } else if (r && /Clave/.test(r.error || '')) { estadoClave = true; }
     else if (r) toast('Error del servidor: ' + (r.error || 'desconocido'));
@@ -188,14 +189,13 @@ function pump() {
   });
 }
 function aplicar(op) {
-  var arr, k;
-  if (op.accion === 'guardar') {
-    arr = op.hoja === 'Aportes' ? D.aportes : op.hoja === 'Compras' ? D.compras : D.titulos; k = op.hoja === 'Titulos' ? 'ticker' : 'id';
+  var MAP = { Aportes: 'aportes', Compras: 'compras', Titulos: 'titulos', FondoCategorias: 'fcats', FondoMov: 'fmov' };
+  if (op.accion === 'guardar' && MAP[op.hoja]) {
+    var arr = D[MAP[op.hoja]] || (D[MAP[op.hoja]] = []), k = op.hoja === 'Titulos' ? 'ticker' : 'id';
     var i = arr.findIndex(function (x) { return x[k] === op.fila[k]; });
     if (i >= 0) arr[i] = Object.assign({}, arr[i], op.fila); else arr.push(Object.assign({}, op.fila));
-  } else if (op.accion === 'borrar') {
-    if (op.hoja === 'Aportes') D.aportes = D.aportes.filter(function (x) { return x.id !== op.id; });
-    else if (op.hoja === 'Compras') D.compras = D.compras.filter(function (x) { return x.id !== op.id; });
+  } else if (op.accion === 'borrar' && MAP[op.hoja]) {
+    D[MAP[op.hoja]] = (D[MAP[op.hoja]] || []).filter(function (x) { return x.id !== op.id; });
   } else if (op.accion === 'config') D.config = Object.assign({}, D.config, op.config);
 }
 function enviar(op) { aplicar(op); cola.push(op); lsSet(LS_Q, cola); lsSet(LS_DATA, D); render(); pump(); }
@@ -247,12 +247,107 @@ function formAjustes() {
     if (!k) return err('Falta la clave.');
     var cambio = !cfg || cfg.url !== u || cfg.clave !== k;
     cfg = { url: u, clave: k }; lsSet(LS_CFG, cfg); estadoClave = false;
-    if (cambio) { D = { aportes: [], compras: [], titulos: [], config: {} }; cola = []; lsSet(LS_Q, cola); lsSet(LS_DATA, D); }
+    if (cambio) { D = { aportes: [], compras: [], titulos: [], config: {}, fcats: [], fmov: [] }; cola = []; lsSet(LS_Q, cola); lsSet(LS_DATA, D); }
     render(); leer();
     return true;
   });
   var o = $('bOlvidar');
   if (o) o.onclick = function () { try { localStorage.removeItem(LS_CFG); localStorage.removeItem(LS_DATA); localStorage.removeItem(LS_Q); } catch (e) {} location.reload(); };
+}
+
+/* ---------- fondo de emergencia y ahorros ---------- */
+function calcFondo() {
+  var V = D.config.fondo_valorizado, T = D.config.fondo_fecha, ok = V != null && V !== '' && !!T;
+  V = ok ? +V : null;
+  var Tm = ok ? dt(T).getTime() : null, por = {}, r = { ok: ok, V: V, T: T, cats: [], pend: 0, A: 0, R: 0, cap: 0 };
+  (D.fcats || []).forEach(function (c) { por[c.id] = { id: c.id, nombre: c.nombre, ap: 0, re: 0, gr: 0, bal: 0, w: 0, last: null, fl: [], n: 0 }; });
+  (D.fmov || []).slice().sort(function (a, b) { return (a.fecha || '').localeCompare(b.fecha || ''); }).forEach(function (m) {
+    var c = por[m.categoria] || (por[m.categoria] = { id: m.categoria, nombre: '(sin categoría)', ap: 0, re: 0, gr: 0, bal: 0, w: 0, last: null, fl: [], n: 0 });
+    c.n++;
+    var d = dt(m.fecha).getTime();
+    if (ok && d > Tm) { r.pend++; return; }
+    if (c.last != null) c.w += c.bal * (d - c.last) / 86400000;
+    if (m.tipo === 'RETIRO') { c.re += m.monto_usd; c.gr += m.gan_ret || 0; c.bal -= (m.cap_ret != null && m.cap_ret !== '' ? m.cap_ret : m.monto_usd); c.fl.push({ d: dt(m.fecha), a: m.monto_usd }); }
+    else { c.ap += m.monto_usd; c.bal += m.monto_usd; c.fl.push({ d: dt(m.fecha), a: -m.monto_usd }); }
+    c.last = d;
+  });
+  var cs = Object.keys(por).map(function (k) { return por[k]; }), sw = 0, sc = 0;
+  cs.forEach(function (c) { if (ok && c.last != null && Tm > c.last) c.w += c.bal * (Tm - c.last) / 86400000; sw += c.w; sc += c.bal; r.A += c.ap; r.R += c.re; });
+  r.cap = sc; r.cats = cs;
+  var G = ok ? V - sc : null, allfl = [];
+  cs.forEach(function (c) {
+    c.cap = c.bal; c.gan = null; c.val = null; c.tot = null; c.tir = null;
+    if (ok) {
+      var sh = sw > 0 ? c.w / sw : (sc > 0 ? c.bal / sc : 0);
+      c.gan = G * sh; c.val = c.bal + c.gan; c.tot = c.gan + c.gr; c.pct = V > 0 ? c.val / V : null;
+      var fl = c.fl.slice(); if (c.val > 0) fl.push({ d: dt(T), a: c.val }); c.tir = xirr(fl);
+    }
+    allfl = allfl.concat(c.fl);
+  });
+  if (ok) { r.gan = V + r.R - r.A; allfl.push({ d: dt(T), a: V }); r.tir = xirr(allfl); }
+  return r;
+}
+function nomCat(id) { var c = (D.fcats || []).find(function (x) { return x.id === id; }); return c ? c.nombre : '(sin categoría)'; }
+function renderFondo() {
+  var R = calcFondo(), mv = (D.fmov || []).slice().sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
+  var h = '<div class="m"><small>Aportado</small><b>' + n2(R.A) + '</b></div><div class="m"><small>Retirado</small><b>' + n2(R.R) + '</b></div><div class="m"><small>Valorizado actual</small><b>' + (R.ok ? n2(R.V) : '-') + '</b></div>';
+  h += '<div class="m"><small>Ganancia</small><b class="' + (R.ok ? cls(R.gan) : '') + '">' + (R.ok ? sgn(R.gan) : '-') + '</b></div><div class="m"><small>TIR no periódica</small><b>' + (R.ok ? pc(R.tir) : '-') + '</b></div>';
+  $('fResumen').innerHTML = h;
+  $('fValFecha').textContent = R.ok ? 'Valorizado del ' + fd(R.T) : 'Cargá el valorizado actual del fondo para ver ganancias.';
+  if (document.activeElement !== $('fValIn')) $('fValIn').value = R.ok ? String(R.V).replace('.', ',') : '';
+  $('fAviso').innerHTML = R.pend ? '<span class="tag">' + R.pend + ' movimiento(s) posteriores al valorizado, todavía no incluidos. Actualizá el valorizado.</span>' : '';
+  $('fTbCat').innerHTML = R.cats.map(function (c) {
+    var sd = c.id === 'x' ? '' : '';
+    return '<tr><td>' + esc(c.nombre) + '</td><td class="r">' + n2(c.cap) + '</td><td class="r ' + (c.tot == null ? '' : cls(c.tot)) + '">' + (c.tot == null ? '-' : sgn(c.tot)) + '</td><td class="r">' + (c.val == null ? '-' : n2(c.val)) + '</td><td class="r">' + pc(c.pct) + '</td><td class="r">' + pc(c.tir) + '</td><td class="r">' + (c.nombre === '(sin categoría)' ? '' : '<button class="lnk" data-e="fc" data-id="' + esc(c.id) + '">editar</button><button class="lnk" data-d="FondoCategorias" data-id="' + esc(c.id) + '">borrar</button>') + '</td></tr>';
+  }).join('') || '<tr><td colspan="7" class="note">Todavía no hay categorías.</td></tr>';
+  function fila(m) { return '<tr><td>' + fd(m.fecha) + '</td><td>' + esc(nomCat(m.categoria)) + '</td><td>' + (m.tipo === 'RETIRO' ? 'Retiro' : 'Aporte') + '</td><td class="r ' + (m.tipo === 'RETIRO' ? 'neg' : '') + '">' + (m.tipo === 'RETIRO' ? '-' : '') + n2(m.monto_usd) + '</td><td class="r"><button class="lnk" data-e="fm" data-id="' + esc(m.id) + '">editar</button><button class="lnk" data-d="FondoMov" data-id="' + esc(m.id) + '">borrar</button></td></tr>'; }
+  $('fTbMov').innerHTML = mv.slice(0, 3).map(fila).join('') || '<tr><td colspan="5" class="note">Todavía no hay movimientos.</td></tr>';
+  $('tbFmAll').innerHTML = mv.map(fila).join('');
+  $('fVerMov').hidden = mv.length <= 3; $('fVerMov').textContent = 'Ver todos (' + mv.length + ')';
+  if (mv.length <= 3 && $('dlgFm').open) $('dlgFm').close();
+}
+function formFCat(c) {
+  c = c || {};
+  dlg(c.id ? 'Editar categoría' : 'Agregar categoría', '<label>Nombre</label><input id="fN" maxlength="40" value="' + esc(c.nombre || '') + '">', function () {
+    var n = f('fN').trim(); if (!n) return err('Escribí un nombre.');
+    if ((D.fcats || []).some(function (x) { return x.id !== c.id && x.nombre.toLowerCase() === n.toLowerCase(); })) return err('Ya existe una categoría con ese nombre.');
+    enviar({ accion: 'guardar', hoja: 'FondoCategorias', fila: { id: c.id || uid(), nombre: n } });
+    return true;
+  });
+}
+function formFMov(tipo, m) {
+  m = m || {}; tipo = m.tipo || tipo; var ret = tipo === 'RETIRO';
+  if (!(D.fcats || []).length) { toast('Primero agregá una categoría.'); return; }
+  var opts = D.fcats.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === m.categoria ? ' selected' : '') + '>' + esc(c.nombre) + '</option>'; }).join('');
+  dlg((m.id ? 'Editar ' : '') + (ret ? 'Retirar dinero' : 'Ingresar dinero'), '<label>Categoría</label><select id="fCat">' + opts + '</select><label>Fecha</label><input type="date" id="fF" value="' + esc(m.fecha || today()) + '"><label>Monto (USD)</label><input id="fM" inputmode="decimal" value="' + tf(m.monto_usd) + '">' + (ret && !m.id ? '<p class="note" id="fInfo"></p>' : '') + '<label>Nota (opcional)</label><input id="fNt" value="' + esc(m.nota || '') + '">', function () {
+    var x = num(f('fM')), cat = f('fCat'); if (!f('fF') || isNaN(x) || x <= 0) return err('Completá fecha y monto válidos.');
+    var fila = { id: m.id || uid(), fecha: f('fF'), categoria: cat, tipo: tipo, monto_usd: x, nota: f('fNt').trim() || null };
+    if (ret && m.id) {
+      var k = m.monto_usd > 0 ? x / m.monto_usd : 1;
+      fila.cap_ret = m.cap_ret != null ? m.cap_ret * k : x; fila.gan_ret = m.gan_ret != null ? m.gan_ret * k : 0;
+    } else if (ret) {
+      var R = calcFondo(); if (!R.ok) return err('Cargá primero el valorizado actual del fondo.');
+      var c = R.cats.find(function (q) { return q.id === cat; });
+      if (!c || !(c.val > 0)) return err('Esa categoría no tiene valor para retirar.');
+      if (x > c.val + 0.005) return err('El monto supera el valor de la categoría (' + n2(c.val) + ').');
+      var fr = x / c.val; fila.cap_ret = Math.round(fr * c.cap * 100) / 100; fila.gan_ret = Math.round((x - fila.cap_ret) * 100) / 100;
+      enviar({ accion: 'guardar', hoja: 'FondoMov', fila: fila });
+      enviar({ accion: 'config', config: { fondo_valorizado: Math.round((R.V - x) * 100) / 100, fondo_fecha: fila.fecha > R.T ? fila.fecha : R.T } });
+      toast('Retiro cargado. El valorizado del fondo bajó a ' + n2(R.V - x) + '.');
+      return true;
+    }
+    if (!ret) { fila.cap_ret = null; fila.gan_ret = null; }
+    enviar({ accion: 'guardar', hoja: 'FondoMov', fila: fila });
+    if (!ret && !m.id) {
+      var R2 = calcFondo();
+      if (R2.ok) { enviar({ accion: 'config', config: { fondo_valorizado: Math.round((R2.V + x) * 100) / 100, fondo_fecha: fila.fecha > R2.T ? fila.fecha : R2.T } }); toast('Ingreso cargado. Sumé ' + n2(x) + ' al valorizado: corregilo si el real es otro.'); }
+    }
+    return true;
+  });
+  if (ret && !m.id) {
+    var info = function () { var R = calcFondo(), c = R.cats.find(function (q) { return q.id === f('fCat'); }); $('fInfo').textContent = !R.ok ? 'Cargá primero el valorizado actual del fondo.' : 'Valor actual de esta categoría: ' + (c && c.val != null ? n2(c.val) : '-') + ' (valorizado del ' + fd(R.T) + '). Si el valorizado no es de hoy, actualizalo antes de retirar.'; };
+    $('fCat').onchange = info; info();
+  }
 }
 
 /* ---------- eventos ---------- */
@@ -265,6 +360,12 @@ $('verOn').onclick = function () { abrirCo('ON'); };
 $('verCe').onclick = function () { abrirCo('CEDEAR'); };
 $('cerrarCo').onclick = function () { $('dlgCo').close(); };
 $('cerrarAp').onclick = function () { $('dlgAp').close(); };
+$('addFi').onclick = function () { formFMov('APORTE'); };
+$('addFr').onclick = function () { formFMov('RETIRO'); };
+$('addFc').onclick = function () { formFCat(); };
+$('fVerMov').onclick = function () { $('dlgFm').showModal(); };
+$('cerrarFm').onclick = function () { $('dlgFm').close(); };
+$('fValBtn').onclick = function () { var v = num($('fValIn').value); if (isNaN(v) || v < 0) { $('fValIn').focus(); return; } enviar({ accion: 'config', config: { fondo_valorizado: v, fondo_fecha: today() } }); };
 $('bSet').onclick = formAjustes;
 $('bSync').onclick = function () { estadoClave = false; enLinea = true; (cola.length ? pump() : leer()); };
 $('valBtn').onclick = function () {
@@ -283,6 +384,7 @@ $('valBtn').onclick = function () {
 document.addEventListener('click', function (e) {
   var b = e.target.closest('button[data-id]'); if (!b) return; var id = b.getAttribute('data-id');
   if (b.dataset.d) {
+    if (b.dataset.d === 'FondoCategorias' && (D.fmov || []).some(function (m) { return m.categoria === id; })) { toast('Esa categoría tiene movimientos. Pasalos a otra categoría o borralos primero.'); return; }
     if (b.dataset.arm === id) { enviar({ accion: 'borrar', hoja: b.dataset.d, id: id }); }
     else { b.dataset.arm = id; b.textContent = 'confirmar'; setTimeout(function () { if (b.isConnected) { b.textContent = 'borrar'; delete b.dataset.arm; } }, 3000); }
     return;
@@ -291,6 +393,8 @@ document.addEventListener('click', function (e) {
   if (k === 'ap') formAporte(D.aportes.find(function (a) { return a.id === id; }));
   if (k === 'co') { var c = D.compras.find(function (a) { return a.id === id; }); if (c) formCompra(c.tipo, c); }
   if (k === 'ti') formTitulo(id);
+  if (k === 'fm') { var fm = (D.fmov || []).find(function (a) { return a.id === id; }); if (fm) formFMov(fm.tipo, fm); }
+  if (k === 'fc') { var fc = (D.fcats || []).find(function (a) { return a.id === id; }); if (fc) formFCat(fc); }
 });
 $('tR').onclick = function () { $('vR').hidden = false; $('vF').hidden = true; $('tR').className = 'on'; $('tF').className = ''; };
 $('tF').onclick = function () { $('vR').hidden = true; $('vF').hidden = false; $('tF').className = 'on'; $('tR').className = ''; };

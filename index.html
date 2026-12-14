@@ -58,12 +58,24 @@
 <div style="margin-top:8px"><button class="b" id="verCe" hidden>Ver todas</button></div></section>
 </div>
 
-<div id="vF" hidden><section class="card"><h2>Fondo de emergencia y ahorros</h2><p class="note">Esta pestaña se arma en el siguiente paso.</p></section></div>
+<div id="vF" hidden>
+<section class="card"><div class="hd"><h2>Resumen del fondo</h2></div>
+<div class="grid" id="fResumen"></div>
+<div class="inl"><label for="fValIn">Valorizado actual del fondo</label><input id="fValIn" inputmode="decimal" placeholder="0,00"><button class="b" id="fValBtn">Guardar</button><span id="fValFecha" class="note"></span></div>
+<div id="fAviso" style="margin-top:8px"></div></section>
+<section class="card"><div class="hd"><h2>Por categoría</h2><button class="b p" id="addFc">+ Categoría</button></div>
+<div class="tw"><table><thead><tr><th>Categoría</th><th class="r">Capital</th><th class="r">Ganancia</th><th class="r">Valor actual</th><th class="r">% del fondo</th><th class="r">TIR no periódica</th><th></th></tr></thead><tbody id="fTbCat"></tbody></table></div>
+<p class="note">La ganancia total se reparte según cuánta plata tuvo cada categoría y por cuántos días.</p></section>
+<section class="card"><div class="hd"><h2>Movimientos</h2><span><button class="b p" id="addFi">+ Ingresar dinero</button> <button class="b" id="addFr">Retirar dinero</button></span></div>
+<div class="tw"><table><thead><tr><th>Fecha</th><th>Categoría</th><th>Tipo</th><th class="r">Monto</th><th></th></tr></thead><tbody id="fTbMov"></tbody></table></div>
+<div style="margin-top:8px"><button class="b" id="fVerMov" hidden>Ver todos</button></div></section>
+</div>
 </main>
 
 <dialog id="dlg"><form method="dialog" id="frm"><h2 id="dT"></h2><div id="dB"></div><div class="err" id="dE"></div><div class="row"><button type="button" class="b" id="dX">Cancelar</button><button type="submit" class="b p">Guardar</button></div></form></dialog>
 <dialog id="dlgAp" class="amplio"><div class="hd"><h2>Todos los aportes</h2><button type="button" class="b" id="cerrarAp">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th class="r">Monto</th><th class="r">Leo</th><th class="r">Emi</th><th></th></tr></thead><tbody id="tbApAll"></tbody></table></div></dialog>
 <dialog id="dlgCo" class="amplio"><div class="hd"><h2 id="coTit">Todas las compras</h2><button type="button" class="b" id="cerrarCo">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Título</th><th class="r" id="coCant">Cantidad</th><th class="r" id="coPre">Precio</th><th class="r">Costo</th><th></th></tr></thead><tbody id="tbCoAll"></tbody></table></div></dialog>
+<dialog id="dlgFm" class="amplio"><div class="hd"><h2>Todos los movimientos</h2><button type="button" class="b" id="cerrarFm">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Categoría</th><th>Tipo</th><th class="r">Monto</th><th></th></tr></thead><tbody id="tbFmAll"></tbody></table></div></dialog>
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>
 </body>
