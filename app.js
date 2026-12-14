@@ -95,6 +95,7 @@ function renderComp() {
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
+var APP_VER = 'v7';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -133,6 +134,7 @@ function render() {
     if (cs.length <= 3 && comAbierta === tipo && $('dlgCo').open) $('dlgCo').close();
     if (comAbierta === tipo && $('dlgCo').open) $('tbCoAll').innerHTML = comTodas[tipo];
   });
+  $('ver').textContent = APP_VER;
   setEstado();
 }
 function setEstado() {
