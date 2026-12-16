@@ -134,7 +134,7 @@ function renderComp() {
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
-var APP_VER = 'v21';
+var APP_VER = 'v22';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -188,7 +188,7 @@ function setEstado() {
   else if (bombeando || leyendo) txt = 'Sincronizando…';
   else if (cola.length) { txt = 'Cambios pendientes: ' + cola.length + (enLinea ? '' : ' (sin conexión)'); mal = !enLinea; }
   else if (!enLinea) { txt = 'Sin conexión, mostrando datos guardados'; mal = true; }
-  else if (ultSync) txt = 'Sincronizado ' + ultSync.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  else if (ultSync) txt = 'Sincronizado ' + ultSync.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
   else txt = 'Datos guardados en este dispositivo';
   el.textContent = txt; el.className = 'estado' + (mal ? ' mal' : '');
 }
