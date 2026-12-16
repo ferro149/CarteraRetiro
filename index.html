@@ -47,7 +47,11 @@
 <h3>Compras</h3>
 <div class="tw"><table><thead><tr><th>Fecha</th><th>Título</th><th class="r">Nominales</th><th class="r">Precio (%)</th><th class="r">Costo</th><th></th></tr></thead><tbody id="tbOnC"></tbody></table></div>
 <div style="margin-top:8px"><button class="b" id="verOn" hidden>Ver todas</button></div>
-<p class="note">Cantidad en nominales (USD). Precio de compra en % del nominal, por ejemplo 102 = 102 %. El valorizado es lo invertido más los cupones ya cobrados, suponiendo que mantenés cada obligación hasta el vencimiento y que amortiza todo al final. Si reinvertís cupones y los cargás como compra, esos cupones se cuentan dos veces.</p></section>
+<p class="note">Cantidad en nominales (USD). Precio de compra en % del nominal, por ejemplo 102 = 102 %. El valorizado es lo invertido más los cupones ya cobrados, suponiendo que mantenés cada obligación hasta el vencimiento y que amortiza todo al final. Si reinvertís cupones y los cargás como compra, esos cupones se cuentan dos veces.</p><h3>Cupones cobrados (solo control)</h3>
+<div class="hd"><span class="note">No entran en ningún cálculo.</span><button class="b" id="addCu">+ Agregar cupón cobrado</button></div>
+<div class="tw"><table><thead><tr><th>Fecha</th><th>Título</th><th class="r">Monto</th><th></th></tr></thead><tbody id="tbCu"></tbody></table></div>
+<div style="margin-top:8px"><button class="b" id="verCu" hidden>Ver todos</button></div>
+</section>
 
 <section class="card"><div class="hd"><h2>Cedears</h2><button class="b p" id="addCe">+ Agregar compra</button></div>
 <div class="grid" id="resCe"></div>
@@ -76,6 +80,7 @@
 <dialog id="dlgAp" class="amplio"><div class="hd"><h2>Todos los aportes</h2><button type="button" class="b" id="cerrarAp">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th class="r">Monto</th><th class="r">Leo</th><th class="r">Emi</th><th></th></tr></thead><tbody id="tbApAll"></tbody></table></div></dialog>
 <dialog id="dlgCo" class="amplio"><div class="hd"><h2 id="coTit">Todas las compras</h2><button type="button" class="b" id="cerrarCo">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Título</th><th class="r" id="coCant">Cantidad</th><th class="r" id="coPre">Precio</th><th class="r">Costo</th><th></th></tr></thead><tbody id="tbCoAll"></tbody></table></div></dialog>
 <dialog id="dlgFm" class="amplio"><div class="hd"><h2>Todos los movimientos</h2><button type="button" class="b" id="cerrarFm">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Categoría</th><th>Tipo</th><th class="r">Monto</th><th></th></tr></thead><tbody id="tbFmAll"></tbody></table></div></dialog>
+<dialog id="dlgCu" class="amplio"><div class="hd"><h2>Todos los cupones cobrados</h2><button type="button" class="b" id="cerrarCu">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Título</th><th class="r">Monto</th><th></th></tr></thead><tbody id="tbCuAll"></tbody></table></div></dialog>
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>
 </body>
