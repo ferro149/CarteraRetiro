@@ -59,8 +59,11 @@ function onCalc() {
     while (cd > hoy && n < 400) { r.fut += cup; r.flFut.push({ d: new Date(cd.getTime()), a: cup }); n++; cd = new Date(v.getFullYear(), v.getMonth() - m * n, v.getDate(), 12); }
   });
   (D.cupones || []).forEach(function (q) { r.cob += q.monto_usd || 0; });
-  var totAp = 0; D.aportes.forEach(function (x) { totAp += x.monto_usd || 0; });
-  r.inv = totAp - modTot('CEDEAR').inv; r.cedFalta = posiciones('CEDEAR').some(function (p) { return p.falta > 0; });
+  var CORTE = '2026-12-16', totAp = 0, ceInv = 0, nuevas = 0;
+  D.aportes.forEach(function (x) { if (!x.fecha || x.fecha <= CORTE) totAp += x.monto_usd || 0; });
+  D.compras.forEach(function (c) { var k = costo(c); if (k == null) return; var antes = !c.fecha || c.fecha <= CORTE; if (c.tipo === 'CEDEAR' && antes) ceInv += k; if (c.tipo === 'ON' && !antes) nuevas += k - (c.cupon_usd || 0); });
+  r.inv = totAp - ceInv + nuevas;
+  var anio = String(hoy.getFullYear()); r.cobAnio = 0; (D.cupones || []).forEach(function (q) { if (q.fecha && String(q.fecha).slice(0, 4) === anio) r.cobAnio += q.monto_usd || 0; }); r.anio = anio; r.cedFalta = posiciones('CEDEAR').some(function (p) { return p.falta > 0; });
   r.val = r.nom; r.proy = r.nom + r.fut;
   return r;
 }
@@ -89,8 +92,9 @@ function resumenMod(tipo, el) {
   if (tipo === 'ON') {
     var o = onCalc(), pl = posiciones('ON'), cu = 0;
     pl.forEach(function (p) { var t = tm[p.ticker] || {}; if (t.cupon_pct != null) cu += p.cant * t.cupon_pct / 100; });
-    var h2 = '<div class="m"><small>Invertido</small><b>' + n2(o.inv) + '</b></div><div class="m"><small>Cupones por año</small><b>' + n2(cu) + '</b></div>';
-    h2 += '<div class="m"><small>Valorizado actual (nominal)</small><b>' + (pl.length ? n2(o.val) : '-') + '</b></div><div class="m"><small>Proyectado al vencimiento</small><b>' + (pl.length ? n2(o.proy) : '-') + '</b></div><div class="m"><small>TIR al vencimiento</small><b>' + pc(tirVto()) + '</b></div><div class="m"><small>Cupones cobrados (control)</small><b>' + n2(o.cob) + '</b></div><div class="m"><small>Invertido según compras (control)</small><b>' + n2(o.invC) + '</b></div>';
+    function t2(l, v) { return '<div class="m"><small>' + l + '</small><b>' + v + '</b></div>'; }
+    var h2 = t2('Invertido', n2(o.inv)) + t2('Valorizado actual (nominal)', pl.length ? n2(o.val) : '-') + t2('TIR al vencimiento', pc(tirVto())) + t2('Proyectado al vencimiento', pl.length ? n2(o.proy) : '-');
+    h2 += t2('Cupones por año', n2(cu)) + t2('Cupones cobrados en ' + o.anio + ' (control)', n2(o.cobAnio)) + t2('Cupones cobrados en total (control)', n2(o.cob)) + t2('Invertido según compras (control)', n2(o.invC));
     var av2 = []; if (o.falta) av2.push(o.falta + ' compra(s) sin precio'); if (o.sinDato) av2.push(o.sinDato + ' título(s) sin cupón o vencimiento'); if (o.cedFalta) av2.push('hay compras de cedears sin precio, así que el invertido en ON puede estar de más');
     el.innerHTML = h2 + (av2.length ? '<div style="grid-column:1/-1"><span class="tag">Faltan datos: ' + esc(av2.join(', ')) + '. El invertido y el proyectado usan solo lo completo.</span></div>' : '');
     return;
@@ -122,7 +126,7 @@ function renderComp() {
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
-var APP_VER = 'v13';
+var APP_VER = 'v14';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -132,7 +136,9 @@ function render() {
   var fv = D.config.fecha_valorizado ? dt(D.config.fecha_valorizado) : new Date(), tir = null, tirp = null;
   if (val != null) { tir = xirr(fl.concat([{ d: fv, a: val }])); tirp = xirr(fl.concat([{ d: fv, a: val }], oc.flFut)); }
   function mt(l, v, c) { return '<div class="m"><small>' + l + '</small><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>'; }
-  $('resumen').innerHTML = mt('Total aportado', n2(tot)) + mt('Valorizado actual', val == null ? '-' : n2(val)) + mt('Ganancia (hoy)', g == null ? '-' : sgn(g), cls(g)) + mt('TIR no periódica (hoy)', pc(tir)) + mt('Proyectado al vencimiento', proy == null ? '-' : n2(proy)) + mt('Ganancia (proyectada)', gp == null ? '-' : sgn(gp), cls(gp)) + mt('TIR no periódica (proyectada)', pc(tirp)) + mt('Leo: invertido', n2(leo)) + mt('Leo: valorizado actual', val == null || tot <= 0 ? '-' : n2(val * leo / tot)) + mt('Emi: invertido', n2(emi)) + mt('Emi: valorizado actual', val == null || tot <= 0 ? '-' : n2(val * emi / tot));
+  $('resumen').innerHTML = mt('Total aportado', n2(tot)) + mt('Valorizado actual' + (g == null ? '' : ' (ganancia)'), val == null ? '-' : n2(val) + (g == null ? '' : ' (' + sgn(g) + ')'), '') + mt('TIR no periódica (hoy)', pc(tir)) + mt('TIR no periódica (proyectada)', pc(tirp)) + '<div style="grid-column:1/-1">' + mt('Proyectado al vencimiento' + (gp == null ? '' : ' (ganancia)'), proy == null ? '-' : n2(proy) + (gp == null ? '' : ' (' + sgn(gp) + ')')) + '</div>';
+  var vp = function (x) { return val == null || tot <= 0 ? '-' : n2(val * x / tot); };
+  $('resAp').innerHTML = mt('Leo: invertido', n2(leo)) + mt('Leo: valorizado actual', vp(leo)) + mt('Emi: invertido', n2(emi)) + mt('Emi: valorizado actual', vp(emi));
   $('valFecha').textContent = D.config.fecha_valorizado ? 'Actualizado el ' + fd(D.config.fecha_valorizado) : '';
   if (document.activeElement !== $('valCash')) $('valCash').value = D.config.val_cash == null || D.config.val_cash === '' ? '' : String(D.config.val_cash).replace('.', ',');
   if (document.activeElement !== $('valCe')) $('valCe').value = vc == null ? '' : String(vc).replace('.', ',');
