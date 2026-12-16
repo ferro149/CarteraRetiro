@@ -101,7 +101,7 @@ function resumenMod(tipo, el) {
     var o = onCalc(), pl = posiciones('ON'), cu = 0;
     pl.forEach(function (p) { var t = tm[p.ticker] || {}; if (t.cupon_pct != null) cu += p.cant * t.cupon_pct / 100; });
     function t2(l, v, sub) { return '<div class="m"><small>' + l + '</small><b>' + v + '</b>' + (sub ? '<br>' + sub : '') + '</div>'; }
-    var h2 = t2('Invertido', u(o.inv)) + t2('Valorizado actual (nom.)', pl.length ? u(o.val) : '-', pl.length ? gsub(o.val - o.inv, o.inv) : '') + t2('TIR al vencimiento', pc(tirVto())) + t2('Proyectado al vencimiento', pl.length ? u(o.proy) : '-', pl.length ? gsub(o.proy - o.inv, o.inv) : '');
+    var h2 = t2('Invertido', u(o.inv)) + t2('Valorizado actual (nom.)', pl.length ? u(o.val) : '-', pl.length ? gsub(o.val - o.inv, o.inv) : '') + t2('TIR al vencimiento', pc(tirVto())) + t2('Proyectado al venc.', pl.length ? u(o.proy) : '-', pl.length ? gsub(o.proy - o.inv, o.inv) : '');
     h2 += '<div style="grid-column:1/-1">' + t2('Cupones del año ' + o.anio + ': cobrado / a cobrar (estimado)', u(o.cobAnio) + ' / ' + u(o.totAnio)) + '</div>';
     var av2 = []; if (o.falta) av2.push(o.falta + ' compra(s) sin precio'); if (o.sinDato) av2.push(o.sinDato + ' título(s) sin cupón o vencimiento'); if (o.cedFalta) av2.push('hay compras de cedears sin precio, así que el invertido en ON puede estar de más');
     el.innerHTML = h2 + (av2.length ? '<div style="grid-column:1/-1"><span class="tag">Faltan datos: ' + esc(av2.join(', ')) + '. El invertido y el proyectado usan solo lo completo.</span></div>' : '');
@@ -129,12 +129,11 @@ function renderComp() {
   $('compBase').textContent = 'Calculado sobre lo ' + (useVal ? 'valorizado' : 'invertido') + (useVal ? '' : ' (faltan precios actuales)');
   $('compMain').innerHTML = barra('Obligaciones negociables · ' + u(x), t > 0 ? x / t : null, 'var(--ac)') + barra('Cedears · ' + u(y), t > 0 ? y / t : null, 'var(--ok)');
   var pw = posPeso('CEDEAR');
-  $('compCe').innerHTML = pw.items.length ? pw.items.map(function (i) { return barra(i.ticker, i.f, 'var(--ok)'); }).join('') + '<p class="note">Porcentaje sobre el total de cedears, calculado sobre lo ' + pw.base + '.</p>' : '<p class="note">Todavía no hay cedears.</p>';
 }
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
-var APP_VER = 'v16';
+var APP_VER = 'v17';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -163,9 +162,9 @@ function render() {
     $(isOn ? 'tbOnT' : 'tbCeT').innerHTML = ps.map(function (p) {
       var t = tm[p.ticker] || {}, v = valPos(p, tipo), sd = '<span class="tag">sin dato</span>';
       var h = '<tr><td>' + esc(p.ticker) + '</td><td class="r">' + n0(p.cant) + '</td><td class="r">' + u(p.inv) + (p.falta ? ' <span class="tag">falta</span>' : '') + '</td>';
-      if (isOn) h += '<td class="r">' + (t.cupon_pct == null ? sd : n2(t.cupon_pct) + ' %') + '</td><td>' + (t.vencimiento ? fd(t.vencimiento) : sd) + '</td><td class="r">' + (t.cupon_pct == null ? '-' : u(p.cant * t.cupon_pct / 100)) + '</td>';
+      if (isOn) h += '<td class="r">' + (t.cupon_pct == null ? sd : n2(t.cupon_pct) + ' %') + '</td><td class="r">' + (t.vencimiento ? fd(t.vencimiento) : sd) + '</td><td class="r">' + (t.cupon_pct == null ? '-' : u(p.cant * t.cupon_pct / 100)) + '</td>';
       if (!isOn) h += '<td class="r">' + pc(pw.map[p.ticker]) + '</td>';
-      return h + '<td class="r">' + (isOn ? '<button class="lnk" data-e="ti" data-id="' + esc(p.ticker) + '">editar título</button>' : '') + '</td></tr>';
+      return h + '<td class="r">' + (isOn ? '<button class="lnk" data-e="ti" data-id="' + esc(p.ticker) + '">editar</button>' : '') + '</td></tr>';
     }).join('') || '<tr><td colspan="9" class="note">Todavía no hay compras.</td></tr>';
     var cs = D.compras.filter(function (c) { return c.tipo === tipo; }).sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
     function filaCo(c) {

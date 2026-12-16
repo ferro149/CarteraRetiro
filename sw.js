@@ -1,4 +1,4 @@
-var VERSION = 'cartera-v16';
+var VERSION = 'cartera-v17';
 var ARCHIVOS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
