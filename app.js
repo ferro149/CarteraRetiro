@@ -125,16 +125,15 @@ function resumenMod(tipo, el) {
 }
 function barra(lbl, f, color) { var w = f == null ? 0 : Math.max(0, Math.min(100, f * 100)); return '<div class="bar"><div class="bar-t"><span>' + esc(lbl) + '</span><b>' + pc(f) + '</b></div><div class="bar-b"><div style="width:' + w + '%;background:' + color + '"></div></div></div>'; }
 function renderComp() {
-  var a = modTot('ON'), b = modTot('CEDEAR'), useVal = (a.ps.length === 0 || a.ok) && (b.ps.length === 0 || b.ok) && (a.ps.length + b.ps.length > 0);
-  var x = useVal ? a.val : a.inv, y = useVal ? b.val : b.inv, t = x + y;
-  $('compBase').textContent = 'Calculado sobre lo ' + (useVal ? 'valorizado' : 'invertido') + (useVal ? '' : ' (faltan precios actuales)');
+  var x = onCalc().inv, y = modTot('CEDEAR').inv, t = x + y;
+  $('compBase').textContent = 'Calculado sobre lo invertido';
   $('compMain').innerHTML = barra('Obligaciones negociables · ' + u(x), t > 0 ? x / t : null, 'var(--ac)') + barra('Cedears · ' + u(y), t > 0 ? y / t : null, 'var(--ok)');
   var pw = posPeso('CEDEAR');
 }
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
-var APP_VER = 'v18';
+var APP_VER = 'v19';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
