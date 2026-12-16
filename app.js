@@ -24,6 +24,7 @@ function u(x) { return x == null || isNaN(x) ? '-' : (x < 0 ? '-' : '') + 'US$ '
 function sgu(x) { return x == null || isNaN(x) ? '-' : (x > 0 ? '+' : '') + u(x); }
 function spc(x) { return x == null || isNaN(x) || !isFinite(x) ? '' : (x > 0 ? '+' : '') + pc(x); }
 function gsub(g, base) { return g == null ? '' : '<span class="sub ' + cls(g) + '">' + sgu(g) + (base > 0 ? ' · ' + spc(g / base) : '') + '</span>'; }
+function ut(x, falta) { return x == null || isNaN(x) ? '-' : '<span class="mn"><i' + (falta ? ' title="Faltan datos en alguna compra"' : '') + '>US$' + (falta ? '*' : '') + '</i><b>' + (x < 0 ? '-' : '') + n2(Math.abs(x)) + '</b></span>'; }
 function sgn(x) { return (x > 0 ? '+' : '') + n2(x); }
 function tf(x) { return x == null ? '' : esc(String(x).replace('.', ',')); }
 function toast(m) { var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 4500); }
@@ -133,7 +134,7 @@ function renderComp() {
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
-var APP_VER = 'v17';
+var APP_VER = 'v18';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -161,15 +162,15 @@ function render() {
     var ps = posiciones(tipo), isOn = tipo === 'ON', pw = posPeso(tipo);
     $(isOn ? 'tbOnT' : 'tbCeT').innerHTML = ps.map(function (p) {
       var t = tm[p.ticker] || {}, v = valPos(p, tipo), sd = '<span class="tag">sin dato</span>';
-      var h = '<tr><td>' + esc(p.ticker) + '</td><td class="r">' + n0(p.cant) + '</td><td class="r">' + u(p.inv) + (p.falta ? ' <span class="tag">falta</span>' : '') + '</td>';
-      if (isOn) h += '<td class="r">' + (t.cupon_pct == null ? sd : n2(t.cupon_pct) + ' %') + '</td><td class="r">' + (t.vencimiento ? fd(t.vencimiento) : sd) + '</td><td class="r">' + (t.cupon_pct == null ? '-' : u(p.cant * t.cupon_pct / 100)) + '</td>';
+      var h = '<tr><td class="l">' + esc(p.ticker) + '</td><td class="r">' + n0(p.cant) + '</td><td class="r">' + ut(p.inv, p.falta) + '</td>';
+      if (isOn) h += '<td class="r">' + (t.cupon_pct == null ? sd : n2(t.cupon_pct) + ' %') + '</td><td class="r">' + (t.vencimiento ? fd(t.vencimiento) : sd) + '</td><td class="r">' + (t.cupon_pct == null ? '-' : ut(p.cant * t.cupon_pct / 100)) + '</td>';
       if (!isOn) h += '<td class="r">' + pc(pw.map[p.ticker]) + '</td>';
       return h + '<td class="r">' + (isOn ? '<button class="lnk" data-e="ti" data-id="' + esc(p.ticker) + '">editar</button>' : '') + '</td></tr>';
     }).join('') || '<tr><td colspan="9" class="note">Todavía no hay compras.</td></tr>';
     var cs = D.compras.filter(function (c) { return c.tipo === tipo; }).sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
     function filaCo(c) {
       var k = costo(c);
-      return '<tr><td>' + (c.fecha ? fd(c.fecha) : '<span class="tag">sin fecha</span>') + '</td><td>' + esc(c.ticker) + '</td><td class="r">' + n0(c.cantidad) + '</td><td class="r">' + (c.precio == null ? '<span class="tag">sin precio</span>' : (tipo === 'ON' ? n2(c.precio) + ' %' : u(c.precio))) + '</td><td class="r">' + (k == null ? '-' : u(k)) + '</td><td class="r"><button class="lnk" data-e="co" data-id="' + esc(c.id) + '">editar</button><button class="lnk" data-d="Compras" data-id="' + esc(c.id) + '">borrar</button></td></tr>';}
+      return '<tr><td>' + (c.fecha ? fd(c.fecha) : '<span class="tag">sin fecha</span>') + '</td><td class="l">' + esc(c.ticker) + '</td><td class="r">' + n0(c.cantidad) + '</td><td class="r">' + (c.precio == null ? '<span class="tag">sin precio</span>' : (tipo === 'ON' ? n2(c.precio) + ' %' : ut(c.precio))) + '</td><td class="r">' + (k == null ? '-' : ut(k)) + '</td><td class="r"><button class="lnk" data-e="co" data-id="' + esc(c.id) + '">editar</button><button class="lnk" data-d="Compras" data-id="' + esc(c.id) + '">borrar</button></td></tr>';}
     $(isOn ? 'tbOnC' : 'tbCeC').innerHTML = cs.slice(0, 3).map(filaCo).join('') || '<tr><td colspan="6" class="note">Todavía no hay compras.</td></tr>';
     comTodas[tipo] = cs.map(filaCo).join('');
     var bv = $(isOn ? 'verOn' : 'verCe'); bv.hidden = cs.length <= 3; bv.textContent = 'Ver todas (' + cs.length + ')';

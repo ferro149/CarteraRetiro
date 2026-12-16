@@ -57,3 +57,4 @@ input:focus,select:focus{outline:3px solid var(--ac);outline-offset:1px}
 .m .sub.neg{color:var(--bad)}
 .der table{min-width:0;font-size:12.5px}.der th,.der td{text-align:right;padding-left:4px;padding-right:4px}.der th{white-space:normal;line-height:1.2}
 .der .tag{font-size:10.5px;padding:1px 6px}.der .lnk{font-size:12px;margin-left:6px}
+.der th.l,.der td.l{text-align:left}.mn{display:flex;justify-content:space-between;gap:8px}.mn i{font-style:normal}.mn b{font-weight:400}
