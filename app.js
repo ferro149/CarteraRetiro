@@ -79,8 +79,8 @@ function valMan(tipo) { var v = D.config[tipo === 'ON' ? 'val_on' : 'val_ce']; r
 function valCash() { var v = D.config.val_cash; return v == null || v === '' ? 0 : +v; }
 function modTot(tipo) { var ps = posiciones(tipo), inv = 0, val = 0, ok = ps.length > 0; ps.forEach(function (p) { inv += p.inv; var v = valPos(p, tipo); if (v == null) ok = false; else val += v; }); var okp = ok, m = valMan(tipo); if (tipo === 'ON') { val = onCalc().val; ok = ps.length > 0; } else if (m != null) { val = m; ok = true; } return { ps: ps, inv: inv, val: val, ok: ok, okp: okp }; }
 function posPeso(tipo) {
-  var m = modTot(tipo), map = {}, tot = 0, base = m.okp ? 'valorizado' : 'invertido';
-  m.ps.forEach(function (p) { var x = m.okp ? valPos(p, tipo) : p.inv; map[p.ticker] = x; tot += x; });
+  var m = modTot(tipo), map = {}, tot = 0, usaVal = m.okp && tipo !== 'CEDEAR', base = usaVal ? 'valorizado' : 'invertido';
+  m.ps.forEach(function (p) { var x = usaVal ? valPos(p, tipo) : p.inv; map[p.ticker] = x; tot += x; });
   Object.keys(map).forEach(function (k) { map[k] = tot > 0 ? map[k] / tot : null; });
   return { map: map, base: base, items: m.ps.map(function (p) { return { ticker: p.ticker, f: map[p.ticker] }; }).sort(function (a, b) { return (b.f || 0) - (a.f || 0); }) };
 }
@@ -101,7 +101,7 @@ function resumenMod(tipo, el) {
     var o = onCalc(), pl = posiciones('ON'), cu = 0;
     pl.forEach(function (p) { var t = tm[p.ticker] || {}; if (t.cupon_pct != null) cu += p.cant * t.cupon_pct / 100; });
     function t2(l, v, sub) { return '<div class="m"><small>' + l + '</small><b>' + v + '</b>' + (sub ? '<br>' + sub : '') + '</div>'; }
-    var h2 = t2('Invertido', u(o.inv)) + t2('Valorizado actual (nominal)', pl.length ? u(o.val) : '-', pl.length ? gsub(o.val - o.inv, o.inv) : '') + t2('TIR al vencimiento', pc(tirVto())) + t2('Proyectado al vencimiento', pl.length ? u(o.proy) : '-');
+    var h2 = t2('Invertido', u(o.inv)) + t2('Valorizado actual (nom.)', pl.length ? u(o.val) : '-', pl.length ? gsub(o.val - o.inv, o.inv) : '') + t2('TIR al vencimiento', pc(tirVto())) + t2('Proyectado al vencimiento', pl.length ? u(o.proy) : '-', pl.length ? gsub(o.proy - o.inv, o.inv) : '');
     h2 += '<div style="grid-column:1/-1">' + t2('Cupones del año ' + o.anio + ': cobrado / a cobrar (estimado)', u(o.cobAnio) + ' / ' + u(o.totAnio)) + '</div>';
     var av2 = []; if (o.falta) av2.push(o.falta + ' compra(s) sin precio'); if (o.sinDato) av2.push(o.sinDato + ' título(s) sin cupón o vencimiento'); if (o.cedFalta) av2.push('hay compras de cedears sin precio, así que el invertido en ON puede estar de más');
     el.innerHTML = h2 + (av2.length ? '<div style="grid-column:1/-1"><span class="tag">Faltan datos: ' + esc(av2.join(', ')) + '. El invertido y el proyectado usan solo lo completo.</span></div>' : '');
@@ -134,7 +134,7 @@ function renderComp() {
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
-var APP_VER = 'v15';
+var APP_VER = 'v16';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -145,7 +145,7 @@ function render() {
   if (val != null) { tir = xirr(fl.concat([{ d: fv, a: val }])); tirp = xirr(fl.concat([{ d: fv, a: val }], oc.flFut)); }
   function mt(l, v, c) { return '<div class="m"><small>' + l + '</small><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>'; }
   function mt2(l, v, sub) { return '<div class="m"><small>' + l + '</small><b>' + v + '</b>' + (sub ? '<br>' + sub : '') + '</div>'; }
-  $('resumen').innerHTML = mt2('Total aportado', u(tot)) + mt2('Valorizado actual', val == null ? '-' : u(val), val == null ? '' : gsub(g, tot)) + mt2('TIR no periódica (hoy)', pc(tir)) + mt2('TIR no periódica (proyectada)', pc(tirp)) + '<div style="grid-column:1/-1">' + mt2('Proyectado al vencimiento', proy == null ? '-' : u(proy), proy == null ? '' : gsub(gp, tot)) + '</div>';
+  $('resumen').innerHTML = mt2('Total aportado', u(tot)) + mt2('Valorizado actual', val == null ? '-' : u(val), val == null ? '' : gsub(g, tot)) + mt2('TIR no periódica (hoy)', pc(tir)) + mt2('TIR no periódica (proy.)', pc(tirp)) + '<div style="grid-column:1/-1">' + mt2('Proyectado al vencimiento', proy == null ? '-' : u(proy), proy == null ? '' : gsub(gp, tot)) + '</div>';
   var vp = function (x) { return val == null || tot <= 0 ? null : val * x / tot; };
   $('resAp').innerHTML = mt2('Leo: invertido', u(leo)) + mt2('Leo: valorizado actual', vp(leo) == null ? '-' : u(vp(leo)), vp(leo) == null ? '' : gsub(vp(leo) - leo, leo)) + mt2('Emi: invertido', u(emi)) + mt2('Emi: valorizado actual', vp(emi) == null ? '-' : u(vp(emi)), vp(emi) == null ? '' : gsub(vp(emi) - emi, emi));
   $('valFecha').textContent = D.config.fecha_valorizado ? 'Actualizado el ' + fd(D.config.fecha_valorizado) : '';
@@ -164,9 +164,8 @@ function render() {
       var t = tm[p.ticker] || {}, v = valPos(p, tipo), sd = '<span class="tag">sin dato</span>';
       var h = '<tr><td>' + esc(p.ticker) + '</td><td class="r">' + n0(p.cant) + '</td><td class="r">' + u(p.inv) + (p.falta ? ' <span class="tag">falta</span>' : '') + '</td>';
       if (isOn) h += '<td class="r">' + (t.cupon_pct == null ? sd : n2(t.cupon_pct) + ' %') + '</td><td>' + (t.vencimiento ? fd(t.vencimiento) : sd) + '</td><td class="r">' + (t.cupon_pct == null ? '-' : u(p.cant * t.cupon_pct / 100)) + '</td>';
-      if (!isOn) h += '<td class="r">' + (t.precio_actual == null ? sd : u(t.precio_actual)) + '</td><td class="r">' + (v == null ? '-' : u(v)) + '</td>';
       if (!isOn) h += '<td class="r">' + pc(pw.map[p.ticker]) + '</td>';
-      return h + '<td class="r"><button class="lnk" data-e="ti" data-id="' + esc(p.ticker) + '">editar título</button></td></tr>';
+      return h + '<td class="r">' + (isOn ? '<button class="lnk" data-e="ti" data-id="' + esc(p.ticker) + '">editar título</button>' : '') + '</td></tr>';
     }).join('') || '<tr><td colspan="9" class="note">Todavía no hay compras.</td></tr>';
     var cs = D.compras.filter(function (c) { return c.tipo === tipo; }).sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
     function filaCo(c) {
@@ -275,9 +274,8 @@ function formCompra(tipo, c) {
 }
 function formTitulo(tk) {
   var t = tm[tk]; if (!t) return; var isOn = t.tipo === 'ON';
-  dlg('Título ' + tk, (isOn ? '' : '<label>Precio actual (USD por unidad)</label><input id="fP" inputmode="decimal" value="' + tf(t.precio_actual) + '">') + (isOn ? '<label>Cupón anual (%)</label><input id="fCu" inputmode="decimal" value="' + tf(t.cupon_pct) + '"><label>Vencimiento</label><input type="date" id="fV" value="' + esc(t.vencimiento || '') + '"><label>Pagos de cupón por año</label><select id="fQ"><option value="1">1 (anual)</option><option value="2">2 (semestral)</option><option value="4">4 (trimestral)</option><option value="12">12 (mensual)</option></select>' : ''), function () {
+  dlg('Título ' + tk, (isOn ? '<label>Cupón anual (%)</label><input id="fCu" inputmode="decimal" value="' + tf(t.cupon_pct) + '"><label>Vencimiento</label><input type="date" id="fV" value="' + esc(t.vencimiento || '') + '"><label>Pagos de cupón por año</label><select id="fQ"><option value="1">1 (anual)</option><option value="2">2 (semestral)</option><option value="4">4 (trimestral)</option><option value="12">12 (mensual)</option></select>' : ''), function () {
     var fila = { ticker: tk, tipo: t.tipo, nombre: t.nombre || '' };
-    if (!isOn) { var p = num(f('fP')); fila.precio_actual = isNaN(p) ? null : p; fila.fecha_precio = today(); }
     if (isOn) { var cu = num(f('fCu')); fila.cupon_pct = isNaN(cu) ? null : cu; fila.vencimiento = f('fV') || null; fila.pagos_por_anio = parseInt(f('fQ'), 10); }
     enviar({ accion: 'guardar', hoja: 'Titulos', fila: fila });
     return true;
