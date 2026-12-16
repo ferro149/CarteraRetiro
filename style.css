@@ -51,3 +51,7 @@ input:focus,select:focus{outline:3px solid var(--ac);outline-offset:1px}
 .err{color:var(--bad);font-size:13px;font-weight:500;min-height:18px;margin-top:6px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1E2A3B;color:#fff;padding:10px 16px;border-radius:22px;font-size:13px;max-width:90vw;z-index:20}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.m .sub{font-size:12px;font-weight:400;color:var(--tx2)}
+.m .sub.pos{color:var(--ok)}
+.m .sub.neg{color:var(--bad)}

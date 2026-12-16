@@ -20,6 +20,10 @@ function dt(s) { return new Date(s + 'T12:00:00'); }
 function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function uid() { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function cls(x) { return x > 0 ? 'pos' : x < 0 ? 'neg' : ''; }
+function u(x) { return x == null || isNaN(x) ? '-' : (x < 0 ? '-' : '') + 'US$ ' + n2(Math.abs(x)); }
+function sgu(x) { return x == null || isNaN(x) ? '-' : (x > 0 ? '+' : '') + u(x); }
+function spc(x) { return x == null || isNaN(x) || !isFinite(x) ? '' : (x > 0 ? '+' : '') + pc(x); }
+function gsub(g, base) { return g == null ? '' : '<span class="sub ' + cls(g) + '">' + sgu(g) + (base > 0 ? ' · ' + spc(g / base) : '') + '</span>'; }
 function sgn(x) { return (x > 0 ? '+' : '') + n2(x); }
 function tf(x) { return x == null ? '' : esc(String(x).replace('.', ',')); }
 function toast(m) { var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 4500); }
@@ -58,12 +62,16 @@ function onCalc() {
     var frec = t.pagos_por_anio || pdef, v = dt(t.vencimiento), m = 12 / frec, n = 0, cd = new Date(v.getTime()), cup = por[tk] * t.cupon_pct / 100 / frec;
     while (cd > hoy && n < 400) { r.fut += cup; r.flFut.push({ d: new Date(cd.getTime()), a: cup }); n++; cd = new Date(v.getFullYear(), v.getMonth() - m * n, v.getDate(), 12); }
   });
-  (D.cupones || []).forEach(function (q) { r.cob += q.monto_usd || 0; });
   var CORTE = '2026-12-16', totAp = 0, ceInv = 0, nuevas = 0;
   D.aportes.forEach(function (x) { if (!x.fecha || x.fecha <= CORTE) totAp += x.monto_usd || 0; });
   D.compras.forEach(function (c) { var k = costo(c); if (k == null) return; var antes = !c.fecha || c.fecha <= CORTE; if (c.tipo === 'CEDEAR' && antes) ceInv += k; if (c.tipo === 'ON' && !antes) nuevas += k - (c.cupon_usd || 0); });
   r.inv = totAp - ceInv + nuevas;
-  var anio = String(hoy.getFullYear()); r.cobAnio = 0; (D.cupones || []).forEach(function (q) { if (q.fecha && String(q.fecha).slice(0, 4) === anio) r.cobAnio += q.monto_usd || 0; }); r.anio = anio; r.cedFalta = posiciones('CEDEAR').some(function (p) { return p.falta > 0; });
+  var anio = hoy.getFullYear(); r.anio = anio; r.cobAnio = 0; r.totAnio = 0;
+  Object.keys(por).forEach(function (tk) {
+    var t = tm[tk] || {}; if (t.cupon_pct == null || !t.vencimiento) return;
+    var frec = t.pagos_por_anio || pdef, v = dt(t.vencimiento), m = 12 / frec, n = 0, cd = new Date(v.getTime()), cup = por[tk] * t.cupon_pct / 100 / frec;
+    while (cd.getFullYear() >= anio && n < 400) { if (cd.getFullYear() === anio) { r.totAnio += cup; if (cd <= hoy) r.cobAnio += cup; } n++; cd = new Date(v.getFullYear(), v.getMonth() - m * n, v.getDate(), 12); }
+  }); r.cedFalta = posiciones('CEDEAR').some(function (p) { return p.falta > 0; });
   r.val = r.nom; r.proy = r.nom + r.fut;
   return r;
 }
@@ -92,9 +100,9 @@ function resumenMod(tipo, el) {
   if (tipo === 'ON') {
     var o = onCalc(), pl = posiciones('ON'), cu = 0;
     pl.forEach(function (p) { var t = tm[p.ticker] || {}; if (t.cupon_pct != null) cu += p.cant * t.cupon_pct / 100; });
-    function t2(l, v) { return '<div class="m"><small>' + l + '</small><b>' + v + '</b></div>'; }
-    var h2 = t2('Invertido', n2(o.inv)) + t2('Valorizado actual (nominal)', pl.length ? n2(o.val) : '-') + t2('TIR al vencimiento', pc(tirVto())) + t2('Proyectado al vencimiento', pl.length ? n2(o.proy) : '-');
-    h2 += t2('Cupones por año', n2(cu)) + t2('Cupones cobrados en ' + o.anio + ' (control)', n2(o.cobAnio)) + t2('Cupones cobrados en total (control)', n2(o.cob)) + t2('Invertido según compras (control)', n2(o.invC));
+    function t2(l, v, sub) { return '<div class="m"><small>' + l + '</small><b>' + v + '</b>' + (sub ? '<br>' + sub : '') + '</div>'; }
+    var h2 = t2('Invertido', u(o.inv)) + t2('Valorizado actual (nominal)', pl.length ? u(o.val) : '-', pl.length ? gsub(o.val - o.inv, o.inv) : '') + t2('TIR al vencimiento', pc(tirVto())) + t2('Proyectado al vencimiento', pl.length ? u(o.proy) : '-');
+    h2 += '<div style="grid-column:1/-1">' + t2('Cupones del año ' + o.anio + ': cobrado / a cobrar (estimado)', u(o.cobAnio) + ' / ' + u(o.totAnio)) + '</div>';
     var av2 = []; if (o.falta) av2.push(o.falta + ' compra(s) sin precio'); if (o.sinDato) av2.push(o.sinDato + ' título(s) sin cupón o vencimiento'); if (o.cedFalta) av2.push('hay compras de cedears sin precio, así que el invertido en ON puede estar de más');
     el.innerHTML = h2 + (av2.length ? '<div style="grid-column:1/-1"><span class="tag">Faltan datos: ' + esc(av2.join(', ')) + '. El invertido y el proyectado usan solo lo completo.</span></div>' : '');
     return;
@@ -108,9 +116,9 @@ function resumenMod(tipo, el) {
   var man = valMan(tipo), tir, g;
   if (man != null) { val = man; sinPrecio = 0; var flM = []; D.compras.filter(function (c) { return c.tipo === tipo && c.fecha && costo(c) != null; }).forEach(function (c) { flM.push({ d: dt(c.fecha), a: -costo(c) }); }); flM.push({ d: D.config.fecha_valorizado ? dt(D.config.fecha_valorizado) : new Date(), a: man }); tir = falta === 0 ? xirr(flM) : null; g = (falta === 0 && ps.length) ? man - inv : null; }
   else { tir = xirr(flC); g = (sinPrecio === 0 && falta === 0 && ps.length) ? val - inv : null; }
-  var h = '<div class="m"><small>Invertido</small><b>' + n2(inv) + '</b></div><div class="m"><small>Valorizado</small><b>' + (!ps.length || sinPrecio === ps.length ? '-' : n2(val)) + '</b></div>';
-  h += '<div class="m"><small>Ganancia</small><b class="' + cls(g) + '">' + (g == null ? '-' : sgn(g)) + '</b></div><div class="m"><small>TIR no periódica</small><b>' + pc(tir) + '</b></div>';
-  if (tipo === 'ON') h += '<div class="m"><small>Cupones por año</small><b>' + n2(cup) + '</b></div><div class="m"><small>TIR al vencimiento</small><b>' + pc(tirVto()) + '</b></div>';
+  var h = '<div class="m"><small>Invertido</small><b>' + u(inv) + '</b></div><div class="m"><small>Valorizado</small><b>' + (!ps.length || sinPrecio === ps.length ? '-' : u(val)) + '</b></div>';
+  h += '<div class="m"><small>Ganancia</small><b class="' + cls(g) + '">' + (g == null ? '-' : sgu(g)) + '</b></div><div class="m"><small>TIR no periódica</small><b>' + pc(tir) + '</b></div>';
+  if (tipo === 'ON') h += '<div class="m"><small>Cupones por año</small><b>' + u(cup) + '</b></div><div class="m"><small>TIR al vencimiento</small><b>' + pc(tirVto()) + '</b></div>';
   var av = []; if (falta) av.push(falta + ' compra(s) sin fecha o precio'); if (sinPrecio) av.push(sinPrecio + ' título(s) sin precio actual');
   el.innerHTML = h + (av.length ? '<div style="grid-column:1/-1"><span class="tag">Faltan datos: ' + esc(av.join(', ')) + '. Los totales y la TIR usan solo lo completo.</span></div>' : '');
 }
@@ -119,14 +127,14 @@ function renderComp() {
   var a = modTot('ON'), b = modTot('CEDEAR'), useVal = (a.ps.length === 0 || a.ok) && (b.ps.length === 0 || b.ok) && (a.ps.length + b.ps.length > 0);
   var x = useVal ? a.val : a.inv, y = useVal ? b.val : b.inv, t = x + y;
   $('compBase').textContent = 'Calculado sobre lo ' + (useVal ? 'valorizado' : 'invertido') + (useVal ? '' : ' (faltan precios actuales)');
-  $('compMain').innerHTML = barra('Obligaciones negociables · ' + n2(x), t > 0 ? x / t : null, 'var(--ac)') + barra('Cedears · ' + n2(y), t > 0 ? y / t : null, 'var(--ok)');
+  $('compMain').innerHTML = barra('Obligaciones negociables · ' + u(x), t > 0 ? x / t : null, 'var(--ac)') + barra('Cedears · ' + u(y), t > 0 ? y / t : null, 'var(--ok)');
   var pw = posPeso('CEDEAR');
   $('compCe').innerHTML = pw.items.length ? pw.items.map(function (i) { return barra(i.ticker, i.f, 'var(--ok)'); }).join('') + '<p class="note">Porcentaje sobre el total de cedears, calculado sobre lo ' + pw.base + '.</p>' : '<p class="note">Todavía no hay cedears.</p>';
 }
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
-var APP_VER = 'v14';
+var APP_VER = 'v15';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -136,14 +144,15 @@ function render() {
   var fv = D.config.fecha_valorizado ? dt(D.config.fecha_valorizado) : new Date(), tir = null, tirp = null;
   if (val != null) { tir = xirr(fl.concat([{ d: fv, a: val }])); tirp = xirr(fl.concat([{ d: fv, a: val }], oc.flFut)); }
   function mt(l, v, c) { return '<div class="m"><small>' + l + '</small><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>'; }
-  $('resumen').innerHTML = mt('Total aportado', n2(tot)) + mt('Valorizado actual' + (g == null ? '' : ' (ganancia)'), val == null ? '-' : n2(val) + (g == null ? '' : ' (' + sgn(g) + ')'), '') + mt('TIR no periódica (hoy)', pc(tir)) + mt('TIR no periódica (proyectada)', pc(tirp)) + '<div style="grid-column:1/-1">' + mt('Proyectado al vencimiento' + (gp == null ? '' : ' (ganancia)'), proy == null ? '-' : n2(proy) + (gp == null ? '' : ' (' + sgn(gp) + ')')) + '</div>';
-  var vp = function (x) { return val == null || tot <= 0 ? '-' : n2(val * x / tot); };
-  $('resAp').innerHTML = mt('Leo: invertido', n2(leo)) + mt('Leo: valorizado actual', vp(leo)) + mt('Emi: invertido', n2(emi)) + mt('Emi: valorizado actual', vp(emi));
+  function mt2(l, v, sub) { return '<div class="m"><small>' + l + '</small><b>' + v + '</b>' + (sub ? '<br>' + sub : '') + '</div>'; }
+  $('resumen').innerHTML = mt2('Total aportado', u(tot)) + mt2('Valorizado actual', val == null ? '-' : u(val), val == null ? '' : gsub(g, tot)) + mt2('TIR no periódica (hoy)', pc(tir)) + mt2('TIR no periódica (proyectada)', pc(tirp)) + '<div style="grid-column:1/-1">' + mt2('Proyectado al vencimiento', proy == null ? '-' : u(proy), proy == null ? '' : gsub(gp, tot)) + '</div>';
+  var vp = function (x) { return val == null || tot <= 0 ? null : val * x / tot; };
+  $('resAp').innerHTML = mt2('Leo: invertido', u(leo)) + mt2('Leo: valorizado actual', vp(leo) == null ? '-' : u(vp(leo)), vp(leo) == null ? '' : gsub(vp(leo) - leo, leo)) + mt2('Emi: invertido', u(emi)) + mt2('Emi: valorizado actual', vp(emi) == null ? '-' : u(vp(emi)), vp(emi) == null ? '' : gsub(vp(emi) - emi, emi));
   $('valFecha').textContent = D.config.fecha_valorizado ? 'Actualizado el ' + fd(D.config.fecha_valorizado) : '';
   if (document.activeElement !== $('valCash')) $('valCash').value = D.config.val_cash == null || D.config.val_cash === '' ? '' : String(D.config.val_cash).replace('.', ',');
   if (document.activeElement !== $('valCe')) $('valCe').value = vc == null ? '' : String(vc).replace('.', ',');
   var as = D.aportes.slice().sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
-  function filaAp(a) { return '<tr><td>' + fd(a.fecha) + '</td><td class="r">' + n2(a.monto_usd) + '</td><td class="r">' + n2(a.leo) + '</td><td class="r">' + n2(a.emi) + '</td><td class="r"><button class="lnk" data-e="ap" data-id="' + esc(a.id) + '">editar</button><button class="lnk" data-d="Aportes" data-id="' + esc(a.id) + '">borrar</button></td></tr>'; }
+  function filaAp(a) { return '<tr><td>' + fd(a.fecha) + '</td><td class="r">' + u(a.monto_usd) + '</td><td class="r">' + u(a.leo) + '</td><td class="r">' + u(a.emi) + '</td><td class="r"><button class="lnk" data-e="ap" data-id="' + esc(a.id) + '">editar</button><button class="lnk" data-d="Aportes" data-id="' + esc(a.id) + '">borrar</button></td></tr>'; }
   $('tbAp').innerHTML = as.slice(0, 3).map(filaAp).join('') || '<tr><td colspan="5" class="note">Todavía no hay aportes.</td></tr>';
   $('tbApAll').innerHTML = as.map(filaAp).join('');
   $('verAp').hidden = as.length <= 3; $('verAp').textContent = 'Ver todos (' + as.length + ')';
@@ -153,16 +162,16 @@ function render() {
     var ps = posiciones(tipo), isOn = tipo === 'ON', pw = posPeso(tipo);
     $(isOn ? 'tbOnT' : 'tbCeT').innerHTML = ps.map(function (p) {
       var t = tm[p.ticker] || {}, v = valPos(p, tipo), sd = '<span class="tag">sin dato</span>';
-      var h = '<tr><td>' + esc(p.ticker) + '</td><td class="r">' + n0(p.cant) + '</td><td class="r">' + n2(p.inv) + (p.falta ? ' <span class="tag">falta</span>' : '') + '</td>';
-      if (isOn) h += '<td class="r">' + (t.cupon_pct == null ? sd : n2(t.cupon_pct) + ' %') + '</td><td>' + (t.vencimiento ? fd(t.vencimiento) : sd) + '</td><td class="r">' + (t.cupon_pct == null ? '-' : n2(p.cant * t.cupon_pct / 100)) + '</td>';
-      if (!isOn) h += '<td class="r">' + (t.precio_actual == null ? sd : n2(t.precio_actual)) + '</td><td class="r">' + (v == null ? '-' : n2(v)) + '</td>';
+      var h = '<tr><td>' + esc(p.ticker) + '</td><td class="r">' + n0(p.cant) + '</td><td class="r">' + u(p.inv) + (p.falta ? ' <span class="tag">falta</span>' : '') + '</td>';
+      if (isOn) h += '<td class="r">' + (t.cupon_pct == null ? sd : n2(t.cupon_pct) + ' %') + '</td><td>' + (t.vencimiento ? fd(t.vencimiento) : sd) + '</td><td class="r">' + (t.cupon_pct == null ? '-' : u(p.cant * t.cupon_pct / 100)) + '</td>';
+      if (!isOn) h += '<td class="r">' + (t.precio_actual == null ? sd : u(t.precio_actual)) + '</td><td class="r">' + (v == null ? '-' : u(v)) + '</td>';
       if (!isOn) h += '<td class="r">' + pc(pw.map[p.ticker]) + '</td>';
       return h + '<td class="r"><button class="lnk" data-e="ti" data-id="' + esc(p.ticker) + '">editar título</button></td></tr>';
     }).join('') || '<tr><td colspan="9" class="note">Todavía no hay compras.</td></tr>';
     var cs = D.compras.filter(function (c) { return c.tipo === tipo; }).sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
     function filaCo(c) {
       var k = costo(c);
-      return '<tr><td>' + (c.fecha ? fd(c.fecha) : '<span class="tag">sin fecha</span>') + '</td><td>' + esc(c.ticker) + '</td><td class="r">' + n0(c.cantidad) + '</td><td class="r">' + (c.precio == null ? '<span class="tag">sin precio</span>' : n2(c.precio)) + '</td><td class="r">' + (k == null ? '-' : n2(k)) + '</td><td class="r"><button class="lnk" data-e="co" data-id="' + esc(c.id) + '">editar</button><button class="lnk" data-d="Compras" data-id="' + esc(c.id) + '">borrar</button></td></tr>';}
+      return '<tr><td>' + (c.fecha ? fd(c.fecha) : '<span class="tag">sin fecha</span>') + '</td><td>' + esc(c.ticker) + '</td><td class="r">' + n0(c.cantidad) + '</td><td class="r">' + (c.precio == null ? '<span class="tag">sin precio</span>' : (tipo === 'ON' ? n2(c.precio) + ' %' : u(c.precio))) + '</td><td class="r">' + (k == null ? '-' : u(k)) + '</td><td class="r"><button class="lnk" data-e="co" data-id="' + esc(c.id) + '">editar</button><button class="lnk" data-d="Compras" data-id="' + esc(c.id) + '">borrar</button></td></tr>';}
     $(isOn ? 'tbOnC' : 'tbCeC').innerHTML = cs.slice(0, 3).map(filaCo).join('') || '<tr><td colspan="6" class="note">Todavía no hay compras.</td></tr>';
     comTodas[tipo] = cs.map(filaCo).join('');
     var bv = $(isOn ? 'verOn' : 'verCe'); bv.hidden = cs.length <= 3; bv.textContent = 'Ver todas (' + cs.length + ')';
@@ -171,7 +180,6 @@ function render() {
   });
   $('ver').textContent = APP_VER;
   renderFondo();
-  renderCupones();
   setEstado();
 }
 function setEstado() {
@@ -326,40 +334,21 @@ function calcFondo() {
 function nomCat(id) { var c = (D.fcats || []).find(function (x) { return x.id === id; }); return c ? c.nombre : '(sin categoría)'; }
 function renderFondo() {
   var R = calcFondo(), mv = (D.fmov || []).slice().sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
-  var h = '<div class="m"><small>Aportado</small><b>' + n2(R.A) + '</b></div><div class="m"><small>Retirado</small><b>' + n2(R.R) + '</b></div><div class="m"><small>Valorizado actual</small><b>' + (R.ok ? n2(R.V) : '-') + '</b></div>';
-  h += '<div class="m"><small>Ganancia</small><b class="' + (R.ok ? cls(R.gan) : '') + '">' + (R.ok ? sgn(R.gan) : '-') + '</b></div><div class="m"><small>TIR no periódica</small><b>' + (R.ok ? pc(R.tir) : '-') + '</b></div>';
+  var h = '<div class="m"><small>Aportado</small><b>' + u(R.A) + '</b></div><div class="m"><small>Retirado</small><b>' + u(R.R) + '</b></div><div class="m"><small>Valorizado actual</small><b>' + (R.ok ? u(R.V) : '-') + '</b></div>';
+  h += '<div class="m"><small>Ganancia</small><b class="' + (R.ok ? cls(R.gan) : '') + '">' + (R.ok ? sgu(R.gan) : '-') + '</b></div><div class="m"><small>TIR no periódica</small><b>' + (R.ok ? pc(R.tir) : '-') + '</b></div>';
   $('fResumen').innerHTML = h;
   $('fValFecha').textContent = R.ok ? 'Valorizado del ' + fd(R.T) : 'Cargá el valorizado actual del fondo para ver ganancias.';
   if (document.activeElement !== $('fValIn')) $('fValIn').value = R.ok ? String(R.V).replace('.', ',') : '';
   $('fAviso').innerHTML = R.pend ? '<span class="tag">' + R.pend + ' movimiento(s) posteriores al valorizado, todavía no incluidos. Actualizá el valorizado.</span>' : '';
   $('fTbCat').innerHTML = R.cats.map(function (c) {
     var sd = c.id === 'x' ? '' : '';
-    return '<tr><td>' + esc(c.nombre) + '</td><td class="r">' + n2(c.cap) + '</td><td class="r ' + (c.tot == null ? '' : cls(c.tot)) + '">' + (c.tot == null ? '-' : sgn(c.tot)) + '</td><td class="r">' + (c.val == null ? '-' : n2(c.val)) + '</td><td class="r">' + pc(c.pct) + '</td><td class="r">' + pc(c.tir) + '</td><td class="r">' + (c.nombre === '(sin categoría)' ? '' : '<button class="lnk" data-e="fc" data-id="' + esc(c.id) + '">editar</button><button class="lnk" data-d="FondoCategorias" data-id="' + esc(c.id) + '">borrar</button>') + '</td></tr>';
+    return '<tr><td>' + esc(c.nombre) + '</td><td class="r">' + u(c.cap) + '</td><td class="r ' + (c.tot == null ? '' : cls(c.tot)) + '">' + (c.tot == null ? '-' : sgu(c.tot)) + '</td><td class="r">' + (c.val == null ? '-' : u(c.val)) + '</td><td class="r">' + pc(c.pct) + '</td><td class="r">' + pc(c.tir) + '</td><td class="r">' + (c.nombre === '(sin categoría)' ? '' : '<button class="lnk" data-e="fc" data-id="' + esc(c.id) + '">editar</button><button class="lnk" data-d="FondoCategorias" data-id="' + esc(c.id) + '">borrar</button>') + '</td></tr>';
   }).join('') || '<tr><td colspan="7" class="note">Todavía no hay categorías.</td></tr>';
-  function fila(m) { return '<tr><td>' + fd(m.fecha) + '</td><td>' + esc(nomCat(m.categoria)) + '</td><td>' + (m.tipo === 'RETIRO' ? 'Retiro' : 'Aporte') + '</td><td class="r ' + (m.tipo === 'RETIRO' ? 'neg' : '') + '">' + (m.tipo === 'RETIRO' ? '-' : '') + n2(m.monto_usd) + '</td><td class="r"><button class="lnk" data-e="fm" data-id="' + esc(m.id) + '">editar</button><button class="lnk" data-d="FondoMov" data-id="' + esc(m.id) + '">borrar</button></td></tr>'; }
+  function fila(m) { return '<tr><td>' + fd(m.fecha) + '</td><td>' + esc(nomCat(m.categoria)) + '</td><td>' + (m.tipo === 'RETIRO' ? 'Retiro' : 'Aporte') + '</td><td class="r ' + (m.tipo === 'RETIRO' ? 'neg' : '') + '">' + (m.tipo === 'RETIRO' ? '-' : '') + u(m.monto_usd) + '</td><td class="r"><button class="lnk" data-e="fm" data-id="' + esc(m.id) + '">editar</button><button class="lnk" data-d="FondoMov" data-id="' + esc(m.id) + '">borrar</button></td></tr>'; }
   $('fTbMov').innerHTML = mv.slice(0, 3).map(fila).join('') || '<tr><td colspan="5" class="note">Todavía no hay movimientos.</td></tr>';
   $('tbFmAll').innerHTML = mv.map(fila).join('');
   $('fVerMov').hidden = mv.length <= 3; $('fVerMov').textContent = 'Ver todos (' + mv.length + ')';
   if (mv.length <= 3 && $('dlgFm').open) $('dlgFm').close();
-}
-function renderCupones() {
-  var cu = (D.cupones || []).slice().sort(function (x, y) { return (y.fecha || '').localeCompare(x.fecha || ''); });
-  function fila(q) { return '<tr><td>' + fd(q.fecha) + '</td><td>' + esc(q.ticker || '-') + '</td><td class="r">' + n2(q.monto_usd) + '</td><td class="r"><button class="lnk" data-e="cu" data-id="' + esc(q.id) + '">editar</button><button class="lnk" data-d="Cupones" data-id="' + esc(q.id) + '">borrar</button></td></tr>'; }
-  $('tbCu').innerHTML = cu.slice(0, 3).map(fila).join('') || '<tr><td colspan="4" class="note">Todavía no cargaste cupones.</td></tr>';
-  $('tbCuAll').innerHTML = cu.map(fila).join('');
-  $('verCu').hidden = cu.length <= 3; $('verCu').textContent = 'Ver todos (' + cu.length + ')';
-  if (cu.length <= 3 && $('dlgCu').open) $('dlgCu').close();
-}
-function formCupon(q) {
-  q = q || {};
-  var tks = D.titulos.filter(function (t) { return t.tipo === 'ON'; }).map(function (t) { return t.ticker; }).sort();
-  dlg(q.id ? 'Editar cupón cobrado' : 'Agregar cupón cobrado', '<label>Fecha</label><input type="date" id="fF" value="' + esc(q.fecha || today()) + '"><label>Título (ticker)</label><input id="fT" list="dlc" autocapitalize="characters" value="' + esc(q.ticker || '') + '"><datalist id="dlc">' + tks.map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist><label>Monto cobrado (USD)</label><input id="fM" inputmode="decimal" value="' + tf(q.monto_usd) + '"><label>Nota (opcional)</label><input id="fNt" value="' + esc(q.nota || '') + '">', function () {
-    var m = num(f('fM')), tk = f('fT').trim().toUpperCase();
-    if (!f('fF') || isNaN(m) || m <= 0) return err('Completá fecha y monto válidos.');
-    if (tk && !/^[A-Z0-9]{1,12}$/.test(tk)) return err('El ticker debe tener letras y números, sin espacios.');
-    enviar({ accion: 'guardar', hoja: 'Cupones', fila: { id: q.id || uid(), fecha: f('fF'), ticker: tk || null, monto_usd: m, nota: f('fNt').trim() || null } });
-    return true;
-  });
 }
 function formFCat(c) {
   c = c || {};
@@ -384,11 +373,11 @@ function formFMov(tipo, m) {
       var R = calcFondo(); if (!R.ok) return err('Cargá primero el valorizado actual del fondo.');
       var c = R.cats.find(function (q) { return q.id === cat; });
       if (!c || !(c.val > 0)) return err('Esa categoría no tiene valor para retirar.');
-      if (x > c.val + 0.005) return err('El monto supera el valor de la categoría (' + n2(c.val) + ').');
+      if (x > c.val + 0.005) return err('El monto supera el valor de la categoría (' + u(c.val) + ').');
       var fr = x / c.val; fila.cap_ret = Math.round(fr * c.cap * 100) / 100; fila.gan_ret = Math.round((x - fila.cap_ret) * 100) / 100;
       enviar({ accion: 'guardar', hoja: 'FondoMov', fila: fila });
       enviar({ accion: 'config', config: { fondo_valorizado: Math.round((R.V - x) * 100) / 100, fondo_fecha: fila.fecha > R.T ? fila.fecha : R.T } });
-      toast('Retiro cargado. El valorizado del fondo bajó a ' + n2(R.V - x) + '.');
+      toast('Retiro cargado. El valorizado del fondo bajó a ' + u(R.V - x) + '.');
       return true;
     }
     if (!ret) { fila.cap_ret = null; fila.gan_ret = null; }
@@ -415,9 +404,6 @@ $('verOn').onclick = function () { abrirCo('ON'); };
 $('verCe').onclick = function () { abrirCo('CEDEAR'); };
 $('cerrarCo').onclick = function () { $('dlgCo').close(); };
 $('cerrarAp').onclick = function () { $('dlgAp').close(); };
-$('addCu').onclick = function () { formCupon(); };
-$('verCu').onclick = function () { $('dlgCu').showModal(); };
-$('cerrarCu').onclick = function () { $('dlgCu').close(); };
 $('addFi').onclick = function () { formFMov('APORTE'); };
 $('addFr').onclick = function () { formFMov('RETIRO'); };
 $('addFc').onclick = function () { formFCat(); };
@@ -448,7 +434,6 @@ document.addEventListener('click', function (e) {
   if (k === 'co') { var c = D.compras.find(function (a) { return a.id === id; }); if (c) formCompra(c.tipo, c); }
   if (k === 'ti') formTitulo(id);
   if (k === 'fm') { var fm = (D.fmov || []).find(function (a) { return a.id === id; }); if (fm) formFMov(fm.tipo, fm); }
-  if (k === 'cu') { var cq = (D.cupones || []).find(function (a) { return a.id === id; }); if (cq) formCupon(cq); }
   if (k === 'fc') { var fc = (D.fcats || []).find(function (a) { return a.id === id; }); if (fc) formFCat(fc); }
 });
 $('tR').onclick = function () { $('vR').hidden = false; $('vF').hidden = true; $('tR').className = 'on'; $('tF').className = ''; };

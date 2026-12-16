@@ -27,7 +27,7 @@
 <div id="vR">
 <section class="card"><div class="hd"><h2>Resumen del retiro</h2></div>
 <div class="grid" id="resumen" style="grid-template-columns:1fr 1fr"></div>
-<div class="inl"><label for="valCe">Valorizado cedears</label><input id="valCe" inputmode="decimal" placeholder="3000,00"><label for="valCash">Disponible en cuenta</label><input id="valCash" inputmode="decimal" placeholder="0,00"><button class="b" id="valBtn">Guardar</button><span id="valFecha" class="note"></span></div>
+<div class="inl"><label for="valCe">Valorizado cedears (US$)</label><input id="valCe" inputmode="decimal" placeholder="3000,00"><label for="valCash">Disponible en cuenta (US$)</label><input id="valCash" inputmode="decimal" placeholder="0,00"><button class="b" id="valBtn">Guardar</button><span id="valFecha" class="note"></span></div>
 </section>
 
 <section class="card"><div class="hd"><h2>Composición de la cartera</h2><span class="note" id="compBase"></span></div>
@@ -48,11 +48,7 @@
 <h3>Compras</h3>
 <div class="tw"><table><thead><tr><th>Fecha</th><th>Título</th><th class="r">Nominales</th><th class="r">Precio (%)</th><th class="r">Costo</th><th></th></tr></thead><tbody id="tbOnC"></tbody></table></div>
 <div style="margin-top:8px"><button class="b" id="verOn" hidden>Ver todas</button></div>
-<p class="note">Cantidad en nominales (USD). Precio de compra en % del nominal, por ejemplo 102 = 102 %. El valorizado es el valor nominal de lo que tenés; el proyectado le suma los cupones que faltan cobrar, suponiendo que mantenés cada obligación hasta el vencimiento. El invertido es lo aportado menos lo invertido en cedears (al 16/12/2026); desde esa fecha, cada compra nueva suma su costo menos lo que anotes como pagado con cupones.</p><h3>Cupones cobrados (solo control)</h3>
-<div class="hd"><span class="note">No entran en ningún cálculo.</span><button class="b" id="addCu">+ Agregar cupón cobrado</button></div>
-<div class="tw"><table><thead><tr><th>Fecha</th><th>Título</th><th class="r">Monto</th><th></th></tr></thead><tbody id="tbCu"></tbody></table></div>
-<div style="margin-top:8px"><button class="b" id="verCu" hidden>Ver todos</button></div>
-</section>
+<p class="note">Cantidad en nominales (USD). Precio de compra en % del nominal, por ejemplo 102 = 102 %. El valorizado es el valor nominal de lo que tenés; el proyectado le suma los cupones que faltan cobrar, suponiendo que mantenés cada obligación hasta el vencimiento. El invertido es lo aportado menos lo invertido en cedears (al 16/12/2026); desde esa fecha, cada compra nueva suma su costo menos lo que anotes como pagado con cupones.</p></section>
 
 <section class="card"><div class="hd"><h2>Cedears</h2><button class="b p" id="addCe">+ Agregar compra</button></div>
 <div class="grid" id="resCe"></div>
@@ -81,7 +77,7 @@
 <dialog id="dlgAp" class="amplio"><div class="hd"><h2>Todos los aportes</h2><button type="button" class="b" id="cerrarAp">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th class="r">Monto</th><th class="r">Leo</th><th class="r">Emi</th><th></th></tr></thead><tbody id="tbApAll"></tbody></table></div></dialog>
 <dialog id="dlgCo" class="amplio"><div class="hd"><h2 id="coTit">Todas las compras</h2><button type="button" class="b" id="cerrarCo">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Título</th><th class="r" id="coCant">Cantidad</th><th class="r" id="coPre">Precio</th><th class="r">Costo</th><th></th></tr></thead><tbody id="tbCoAll"></tbody></table></div></dialog>
 <dialog id="dlgFm" class="amplio"><div class="hd"><h2>Todos los movimientos</h2><button type="button" class="b" id="cerrarFm">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Categoría</th><th>Tipo</th><th class="r">Monto</th><th></th></tr></thead><tbody id="tbFmAll"></tbody></table></div></dialog>
-<dialog id="dlgCu" class="amplio"><div class="hd"><h2>Todos los cupones cobrados</h2><button type="button" class="b" id="cerrarCu">Cerrar</button></div><div class="tw"><table><thead><tr><th>Fecha</th><th>Título</th><th class="r">Monto</th><th></th></tr></thead><tbody id="tbCuAll"></tbody></table></div></dialog>
+
 <div id="toast" class="toast" hidden></div>
 <script src="app.js"></script>
 </body>
