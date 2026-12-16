@@ -122,7 +122,7 @@ function renderComp() {
 
 /* ---------- pantalla ---------- */
 var comTodas = {}, comAbierta = null;
-var APP_VER = 'v12';
+var APP_VER = 'v13';
 function render() {
   tm = {}; D.titulos.forEach(function (t) { tm[t.ticker] = t; });
   var tot = 0, leo = 0, emi = 0;
@@ -132,7 +132,7 @@ function render() {
   var fv = D.config.fecha_valorizado ? dt(D.config.fecha_valorizado) : new Date(), tir = null, tirp = null;
   if (val != null) { tir = xirr(fl.concat([{ d: fv, a: val }])); tirp = xirr(fl.concat([{ d: fv, a: val }], oc.flFut)); }
   function mt(l, v, c) { return '<div class="m"><small>' + l + '</small><b' + (c ? ' class="' + c + '"' : '') + '>' + v + '</b></div>'; }
-  $('resumen').innerHTML = mt('Total aportado', n2(tot)) + mt('Valorizado actual', val == null ? '-' : n2(val)) + mt('Ganancia (hoy)', g == null ? '-' : sgn(g), cls(g)) + mt('TIR no periódica (hoy)', pc(tir)) + mt('Proyectado al vencimiento', proy == null ? '-' : n2(proy)) + mt('Ganancia (proyectada)', gp == null ? '-' : sgn(gp), cls(gp)) + mt('TIR no periódica (proyectada)', pc(tirp)) + mt('Leo', n2(leo)) + mt('Emi', n2(emi));
+  $('resumen').innerHTML = mt('Total aportado', n2(tot)) + mt('Valorizado actual', val == null ? '-' : n2(val)) + mt('Ganancia (hoy)', g == null ? '-' : sgn(g), cls(g)) + mt('TIR no periódica (hoy)', pc(tir)) + mt('Proyectado al vencimiento', proy == null ? '-' : n2(proy)) + mt('Ganancia (proyectada)', gp == null ? '-' : sgn(gp), cls(gp)) + mt('TIR no periódica (proyectada)', pc(tirp)) + mt('Leo: invertido', n2(leo)) + mt('Leo: valorizado actual', val == null || tot <= 0 ? '-' : n2(val * leo / tot)) + mt('Emi: invertido', n2(emi)) + mt('Emi: valorizado actual', val == null || tot <= 0 ? '-' : n2(val * emi / tot));
   $('valFecha').textContent = D.config.fecha_valorizado ? 'Actualizado el ' + fd(D.config.fecha_valorizado) : '';
   if (document.activeElement !== $('valCash')) $('valCash').value = D.config.val_cash == null || D.config.val_cash === '' ? '' : String(D.config.val_cash).replace('.', ',');
   if (document.activeElement !== $('valCe')) $('valCe').value = vc == null ? '' : String(vc).replace('.', ',');
